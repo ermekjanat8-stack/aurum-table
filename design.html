@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title></title>
+    <link rel="icon" href="/assets/icons/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/css/tokens.css" />
+    <link rel="stylesheet" href="/css/base.css" />
+    <link rel="stylesheet" href="/css/components.css" />
+    <link rel="stylesheet" href="/css/animations.css" />
+    <link rel="stylesheet" href="/css/pages.css" />
+    <script type="module" src="/js/app.js"></script>
+  </head>
+  <body data-page="design">
+    <a class="skip-link" href="#main" data-i18n="skipToContent"></a>
+    <div class="ambient is-fallback" data-atmosphere aria-hidden="true"></div>
+    <header data-site-header></header>
+    <main id="main" tabindex="-1">
+      <section class="design-hero container">
+        <span class="eyebrow" data-i18n="designEyebrow"></span>
+        <h1><span data-i18n="designLineOne"></span><br /><em data-i18n="designLineTwo"></em></h1>
+        <p data-i18n="designIntro"></p>
+        <p class="demo-note" data-i18n="designDemoNote"></p>
+      </section>
+      <div class="container"><div class="rule" aria-hidden="true"></div></div>
+      <section class="section container" id="typography">
+        <div class="section-heading" data-reveal>
+          <div>
+            <span class="eyebrow" data-i18n="typeIndex"></span>
+            <h2 data-i18n="typeTitle"></h2>
+          </div>
+          <p data-i18n="typeDescription"></p>
+        </div>
+        <div class="grid grid-2" data-reveal>
+          <div>
+            <p class="type-sample" data-i18n="typeDisplay"></p>
+            <p class="type-caption" data-i18n="typeDisplayCaption"></p>
+          </div>
+          <div class="stack">
+            <p data-i18n="typeBodySample"></p>
+            <p class="type-caption" data-i18n="typeBodyCaption"></p>
+            <div class="cluster">
+              <michelin-stars value="1"></michelin-stars><michelin-stars value="2"></michelin-stars
+              ><michelin-stars value="3"></michelin-stars>
+            </div>
+          </div>
+        </div>
+        <div class="swatches" data-reveal>
+          <div>
+            <div class="swatch swatch-bg"></div>
+            <small data-i18n="swatchBlack"></small><small>#070707</small>
+          </div>
+          <div>
+            <div class="swatch swatch-surface"></div>
+            <small data-i18n="swatchSurface"></small><small>#171717</small>
+          </div>
+          <div>
+            <div class="swatch swatch-gold"></div>
+            <small data-i18n="swatchGold"></small><small>#C9A55C</small>
+          </div>
+          <div>
+            <div class="swatch swatch-light"></div>
+            <small data-i18n="swatchLight"></small><small>#E8D3A0</small>
+          </div>
+          <div>
+            <div class="swatch swatch-text"></div>
+            <small data-i18n="swatchText"></small><small>#EDE6D6</small>
+          </div>
+        </div>
+      </section>
+      <div class="container"><div class="rule" aria-hidden="true"></div></div>
+      <section class="section container" id="components">
+        <div class="section-heading" data-reveal>
+          <div>
+            <span class="eyebrow" data-i18n="componentIndex"></span>
+            <h2 data-i18n="componentTitle"></h2>
+          </div>
+          <p data-i18n="componentDescription"></p>
+        </div>
+        <div class="grid grid-3">
+          <article class="frame" data-reveal>
+            <div class="art-deco">
+              <img
+                src="/assets/img/atelier.svg"
+                alt=""
+                data-i18n-alt="cardAlt"
+                width="800"
+                height="640"
+                loading="lazy"
+              />
+            </div>
+            <div class="card-body">
+              <p class="eyebrow" data-i18n="cardEyebrow"></p>
+              <h3 data-i18n="cardTitle"></h3>
+              <p class="muted" data-i18n="cardDescription"></p>
+              <div><span class="badge" data-i18n="badgeSeason"></span></div>
+              <button
+                type="button"
+                class="btn btn-outline"
+                data-add-selection="cardTitle"
+                aria-pressed="false"
+                data-i18n="selectButton"
+              ></button>
+            </div>
+            <svg class="draw-border" aria-hidden="true">
+              <rect x="0.5" y="0.5" width="99.8%" height="99.8%" pathLength="1" />
+            </svg>
+          </article>
+          <article class="panel stack" data-reveal>
+            <michelin-stars value="3"></michelin-stars>
+            <h3 data-i18n="secondaryCardTitle"></h3>
+            <p class="muted" data-i18n="secondaryCardBody"></p>
+            <div class="cluster">
+              <span class="badge" data-i18n="badgeHit"></span
+              ><span class="badge badge-green" data-i18n="badgeHalal"></span
+              ><span class="badge badge-green" data-i18n="badgeVegan"></span
+              ><span class="badge badge-danger" data-i18n="badgeHot"></span>
+            </div>
+            <button
+              class="btn btn-primary"
+              type="button"
+              data-add-selection="secondaryCardTitle"
+              aria-pressed="false"
+              data-i18n="selectButton"
+            ></button>
+            <button
+              class="btn btn-ghost"
+              type="button"
+              data-open-dialog="invitation-dialog"
+              data-i18n="detailsButton"
+            ></button>
+            <button
+              class="btn btn-outline"
+              type="button"
+              data-open-dialog="collection-drawer"
+              data-i18n="collectionButton"
+            ></button>
+          </article>
+          <article class="panel stack" data-reveal>
+            <h3 data-i18n="controlsTitle"></h3>
+            <p class="muted" data-i18n="controlsBody"></p>
+            <button
+              class="btn btn-primary"
+              type="button"
+              data-open-dialog="invitation-dialog"
+              data-i18n="modalOpen"
+            ></button
+            ><button
+              class="btn btn-outline"
+              type="button"
+              data-demo-toast
+              data-i18n="toastButton"
+            ></button
+            ><button
+              class="btn btn-ghost"
+              type="button"
+              data-demo-error
+              data-i18n="errorButton"
+            ></button
+            ><button
+              class="btn btn-danger"
+              type="button"
+              data-open-dialog="confirm-dialog"
+              data-i18n="confirmOpen"
+            ></button>
+          </article>
+        </div>
+      </section>
+      <div class="container"><div class="rule" aria-hidden="true"></div></div>
+      <section class="section container" id="forms">
+        <div class="section-heading" data-reveal>
+          <div>
+            <span class="eyebrow" data-i18n="formIndex"></span>
+            <h2 data-i18n="formTitle"></h2>
+          </div>
+          <p data-i18n="formDescription"></p>
+        </div>
+        <div class="grid grid-2">
+          <form id="demo-form" class="panel stack" novalidate data-reveal>
+            <div class="field">
+              <input
+                id="guest-name"
+                name="guestName"
+                type="text"
+                placeholder=" "
+                autocomplete="given-name"
+                maxlength="60"
+                required
+                aria-describedby="name-error"
+              /><label for="guest-name" data-i18n="guestName"></label
+              ><span class="field-error" id="name-error" aria-live="polite"></span>
+            </div>
+            <div class="field">
+              <select id="demo-diet" name="diet">
+                <option value="any" data-i18n="dietAny"></option>
+                <option value="plant" data-i18n="dietPlant"></option>
+                <option value="halal" data-i18n="dietHalal"></option></select
+              ><label for="demo-diet" data-i18n="dietLabel"></label>
+            </div>
+            <div class="field">
+              <textarea id="demo-notes" name="notes" placeholder=" " maxlength="500"></textarea
+              ><label for="demo-notes" data-i18n="notesLabel"></label>
+            </div>
+            <label class="check"
+              ><input type="checkbox" name="discovery" /><span data-i18n="checkLabel"></span
+            ></label>
+            <fieldset>
+              <legend class="field-help" data-i18n="radioLegend"></legend>
+              <div class="cluster">
+                <label class="check"
+                  ><input type="radio" name="mood" value="classic" checked /><span
+                    data-i18n="radioClassic"
+                  ></span></label
+                ><label class="check"
+                  ><input type="radio" name="mood" value="discovery" /><span
+                    data-i18n="radioDiscovery"
+                  ></span
+                ></label>
+              </div>
+            </fieldset>
+            <button class="btn btn-primary" type="submit" data-i18n="formButton"></button>
+            <p class="demo-result" data-form-result aria-live="polite"></p>
+          </form>
+          <div class="panel stack" data-reveal>
+            <div class="field">
+              <input type="date" id="demo-date" aria-describedby="date-help" /><label
+                for="demo-date"
+                data-i18n="dateLabel"
+              ></label>
+            </div>
+            <p id="date-help" class="field-help" data-i18n="dateHelp"></p>
+            <p class="demo-result" data-date-result aria-live="polite"></p>
+            <label class="switch"
+              ><input type="checkbox" role="switch" id="demo-switch" /><span
+                data-i18n="switchLabel"
+              ></span
+            ></label>
+            <p class="demo-result" data-switch-result aria-live="polite" data-i18n="switchOff"></p>
+            <button
+              class="btn btn-outline"
+              type="button"
+              data-device-motion
+              data-i18n="deviceMotion"
+              hidden
+            ></button>
+          </div>
+        </div>
+      </section>
+      <div class="container"><div class="rule" aria-hidden="true"></div></div>
+      <section class="section container" id="browse">
+        <div class="section-heading" data-reveal>
+          <div>
+            <span class="eyebrow" data-i18n="browseIndex"></span>
+            <h2 data-i18n="browseTitle"></h2>
+          </div>
+          <p data-i18n="browseDescription"></p>
+        </div>
+        <div class="grid grid-2">
+          <div data-reveal>
+            <div class="tabs-list" role="tablist" data-i18n-label="tabsLabel">
+              <button
+                type="button"
+                class="tab"
+                role="tab"
+                id="tab-atmosphere"
+                aria-selected="true"
+                aria-controls="panel-atmosphere"
+                data-i18n="tabAtmosphere"
+              ></button
+              ><button
+                type="button"
+                class="tab"
+                role="tab"
+                id="tab-craft"
+                aria-selected="false"
+                aria-controls="panel-craft"
+                tabindex="-1"
+                data-i18n="tabCraft"
+              ></button
+              ><button
+                type="button"
+                class="tab"
+                role="tab"
+                id="tab-moment"
+                aria-selected="false"
+                aria-controls="panel-moment"
+                tabindex="-1"
+                data-i18n="tabMoment"
+              ></button>
+            </div>
+            <div
+              class="tab-panel muted"
+              id="panel-atmosphere"
+              role="tabpanel"
+              aria-labelledby="tab-atmosphere"
+              tabindex="0"
+            >
+              <p data-i18n="tabAtmosphereBody"></p>
+            </div>
+            <div
+              class="tab-panel muted"
+              id="panel-craft"
+              role="tabpanel"
+              aria-labelledby="tab-craft"
+              tabindex="0"
+              hidden
+            >
+              <p data-i18n="tabCraftBody"></p>
+            </div>
+            <div
+              class="tab-panel muted"
+              id="panel-moment"
+              role="tabpanel"
+              aria-labelledby="tab-moment"
+              tabindex="0"
+              hidden
+            >
+              <p data-i18n="tabMomentBody"></p>
+            </div>
+          </div>
+          <div data-reveal>
+            <details>
+              <summary data-i18n="accordionOne"></summary>
+              <p data-i18n="accordionOneBody"></p>
+            </details>
+            <details>
+              <summary data-i18n="accordionTwo"></summary>
+              <p data-i18n="accordionTwoBody"></p>
+            </details>
+            <details>
+              <summary data-i18n="accordionThree"></summary>
+              <p data-i18n="accordionThreeBody"></p>
+            </details>
+          </div>
+          <section
+            class="panel"
+            data-slider
+            data-reveal
+            role="region"
+            data-i18n-label="sliderLabel"
+          >
+            <h3 data-i18n="quotesTitle"></h3>
+            <div aria-live="polite">
+              <div class="slider-item" data-slide>
+                <p class="slider-quote" data-i18n="slideOne"></p>
+              </div>
+              <div class="slider-item" data-slide hidden>
+                <p class="slider-quote" data-i18n="slideTwo"></p>
+              </div>
+              <div class="slider-item" data-slide hidden>
+                <p class="slider-quote" data-i18n="slideThree"></p>
+              </div>
+            </div>
+            <div class="slider-controls">
+              <button
+                class="btn btn-icon"
+                type="button"
+                data-slide-prev
+                data-i18n-label="previousSlide"
+              >
+                ←</button
+              ><span class="page-status" data-slide-status></span
+              ><button
+                class="btn btn-icon"
+                type="button"
+                data-slide-next
+                data-i18n-label="nextSlide"
+              >
+                →
+              </button>
+            </div>
+          </section>
+          <section class="panel" data-reveal>
+            <h3 data-i18n="listTitle"></h3>
+            <div class="demo-collection" data-demo-list aria-live="polite"></div>
+            <nav class="pagination" data-i18n-label="listTitle">
+              <button
+                type="button"
+                class="btn btn-icon"
+                data-page-prev
+                data-i18n-label="previousPage"
+              >
+                ←</button
+              ><span class="page-status" data-page-status></span
+              ><button type="button" class="btn btn-icon" data-page-next data-i18n-label="nextPage">
+                →
+              </button>
+            </nav>
+          </section>
+        </div>
+      </section>
+      <div class="container"><div class="rule" aria-hidden="true"></div></div>
+      <section class="section container" id="states">
+        <div class="section-heading" data-reveal>
+          <div>
+            <span class="eyebrow" data-i18n="stateIndex"></span>
+            <h2 data-i18n="stateTitle"></h2>
+          </div>
+          <p data-i18n="stateDescription"></p>
+        </div>
+        <div class="grid grid-2">
+          <div class="panel stack" data-reveal>
+            <h3 data-i18n="loadTitle"></h3>
+            <div
+              data-loading-preview
+              hidden
+              aria-busy="false"
+              role="status"
+              data-i18n-label="loadingLabel"
+            >
+              <div class="skeleton skeleton-image" aria-hidden="true"></div>
+              <div class="skeleton skeleton-line" aria-hidden="true"></div>
+              <div class="skeleton skeleton-line skeleton-short" aria-hidden="true"></div>
+            </div>
+            <div class="empty-state" data-loaded-preview aria-live="polite">
+              <span class="empty-symbol" aria-hidden="true">◇</span>
+              <h3 data-i18n="loadedTitle"></h3>
+              <p data-i18n="loadedBody"></p>
+            </div>
+            <button
+              class="btn btn-outline"
+              data-load-preview
+              type="button"
+              data-i18n="loadButton"
+            ></button>
+          </div>
+          <div class="panel stack" data-reveal>
+            <h3 data-i18n="progressTitle"></h3>
+            <ol class="timeline">
+              <li class="is-active" data-step data-i18n="progressStep0"></li>
+              <li data-step data-i18n="progressStep1"></li>
+              <li data-step data-i18n="progressStep2"></li>
+              <li data-step data-i18n="progressStep3"></li>
+            </ol>
+            <progress
+              max="100"
+              value="25"
+              data-demo-progress
+              data-i18n-label="progressLabel"
+            ></progress>
+            <p
+              class="demo-result"
+              data-progress-result
+              data-i18n="progressStep0"
+              aria-live="polite"
+            ></p>
+            <button
+              type="button"
+              class="btn btn-outline"
+              data-progress-next
+              data-i18n="progressButton"
+            ></button>
+            <p class="demo-note" data-i18n="progressNote"></p>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer data-site-footer></footer>
+    <dialog id="invitation-dialog" aria-labelledby="invitation-title">
+      <div class="dialog-inner">
+        <button
+          class="btn btn-icon dialog-close"
+          type="button"
+          data-close-dialog
+          data-i18n-label="closeDialog"
+        >
+          ×</button
+        ><span class="eyebrow" data-brand></span>
+        <h2 id="invitation-title" data-i18n="modalTitle"></h2>
+        <p data-i18n="modalBody"></p>
+        <button
+          class="btn btn-primary"
+          type="button"
+          data-close-dialog
+          data-i18n="modalAction"
+        ></button>
+      </div>
+    </dialog>
+    <dialog id="collection-drawer" class="drawer" aria-labelledby="selection-title">
+      <div class="dialog-inner">
+        <button
+          class="btn btn-icon dialog-close"
+          type="button"
+          data-close-dialog
+          data-i18n-label="closeDialog"
+        >
+          ×
+        </button>
+        <h2 id="selection-title" data-i18n="selectionTitle"></h2>
+        <div class="empty-state" data-selection-empty>
+          <span class="empty-symbol" aria-hidden="true">◇</span>
+          <h3 data-i18n="selectionEmptyTitle"></h3>
+          <p data-i18n="selectionEmptyBody"></p>
+        </div>
+        <div data-selection-list></div>
+        <div class="dialog-actions">
+          <button
+            class="btn btn-outline"
+            type="button"
+            data-close-dialog
+            data-i18n="selectionClose"
+          ></button
+          ><button
+            class="btn btn-danger"
+            type="button"
+            data-clear-selection
+            hidden
+            data-i18n="clearSelection"
+          ></button>
+        </div>
+      </div>
+    </dialog>
+    <dialog
+      id="confirm-dialog"
+      aria-labelledby="confirm-title"
+      aria-describedby="confirm-description"
+    >
+      <div class="dialog-inner">
+        <button
+          type="button"
+          class="btn btn-icon dialog-close"
+          data-close-dialog
+          data-i18n-label="closeDialog"
+        >
+          ×
+        </button>
+        <h2 id="confirm-title" data-i18n="confirmTitle"></h2>
+        <p id="confirm-description" data-i18n="confirmBody"></p>
+        <div class="dialog-actions">
+          <button
+            class="btn btn-outline"
+            type="button"
+            autofocus
+            data-close-dialog
+            data-i18n="cancelAction"
+          ></button
+          ><button
+            class="btn btn-danger"
+            type="button"
+            data-confirm-clear
+            data-i18n="confirmAction"
+          ></button>
+        </div>
+      </div>
+    </dialog>
+  </body>
+</html>

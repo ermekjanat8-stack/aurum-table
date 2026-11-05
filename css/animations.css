@@ -1,0 +1,196 @@
+@view-transition {
+  navigation: auto;
+}
+::view-transition-old(root) {
+  animation: leave 400ms var(--ease) both;
+}
+::view-transition-new(root) {
+  animation: enter 650ms var(--ease) both;
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes leave {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@keyframes glow {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 0.85;
+  }
+}
+@keyframes trace {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.ambient.is-fallback {
+  animation: glow 6s ease-in-out infinite alternate;
+}
+.motion-ready [data-reveal] {
+  opacity: 0;
+  transform: translateY(24px);
+  transition:
+    opacity var(--dur-3) var(--ease),
+    transform var(--dur-3) var(--ease);
+}
+.motion-ready [data-reveal].is-visible {
+  opacity: 1;
+  transform: none;
+}
+.title-mask {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
+}
+.title-mask > span {
+  display: block;
+  animation: enter var(--dur-3) var(--ease) both;
+}
+.title-mask:nth-child(2) > span {
+  animation-delay: 120ms;
+}
+.title-mask:nth-child(3) > span {
+  animation-delay: 220ms;
+}
+.scroll-progress {
+  position: fixed;
+  z-index: 150;
+  inset: 0 auto auto 0;
+  height: 2px;
+  width: 100%;
+  transform: scaleX(0);
+  transform-origin: left;
+  background: var(--gold-gradient);
+  pointer-events: none;
+}
+.custom-cursor {
+  position: fixed;
+  z-index: 160;
+  top: 0;
+  left: 0;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #c9a55988;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    width var(--dur-1),
+    height var(--dur-1),
+    opacity var(--dur-1);
+}
+.custom-cursor.is-active {
+  opacity: 1;
+}
+.custom-cursor.is-hovering {
+  width: 44px;
+  height: 44px;
+}
+.preloader {
+  position: fixed;
+  z-index: 180;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  pointer-events: none;
+  animation: loader-out 300ms 1000ms both;
+}
+.preloader svg {
+  width: 100px;
+  height: 100px;
+  overflow: visible;
+}
+.preloader rect {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 0.8;
+  stroke-dasharray: 1;
+  animation: trace 950ms var(--ease) both;
+}
+.preloader text {
+  fill: var(--gold-light);
+  font: 30px var(--font-display);
+  text-anchor: middle;
+}
+@keyframes loader-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+.page-transition {
+  position: fixed;
+  z-index: 170;
+  inset: 0;
+  background: var(--bg);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms;
+}
+.page-transition::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 15%;
+  width: 70%;
+  height: 1px;
+  background: var(--gold-gradient);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--dur-1) var(--ease);
+}
+.page-transition.is-leaving {
+  opacity: 1;
+}
+.page-transition.is-leaving::after {
+  transform: scaleX(1);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  .custom-cursor,
+  .preloader,
+  .page-transition {
+    display: none;
+  }
+  .motion-ready [data-reveal] {
+    opacity: 1;
+    transform: none;
+  }
+  michelin-stars span {
+    opacity: 1;
+    transform: none;
+  }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}

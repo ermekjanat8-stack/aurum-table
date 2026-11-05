@@ -1,0 +1,72 @@
+import { CONFIG } from './config.js';
+import { t } from './i18n.js';
+import { initUI } from './ui.js';
+import { initCursor } from './cursor.js';
+import { initTransitions } from './router-transitions.js';
+
+initUI();
+const titles = { home: 'homeTitle', design: 'designTitle', 404: 'notFoundTitle' };
+document.title = `${CONFIG.brandName} — ${t(titles[document.body.dataset.page] || 'homeTitle')}`;
+initCursor();
+initTransitions();
+
+const progress = document.createElement('div');
+progress.className = 'scroll-progress';
+progress.setAttribute('aria-hidden', 'true');
+document.body.append(progress);
+let scrollFrame = 0;
+const updateProgress = () => {
+  const total = document.documentElement.scrollHeight - innerHeight;
+  progress.style.transform = `scaleX(${total > 0 ? Math.min(1, scrollY / total) : 0})`;
+  scrollFrame = 0;
+};
+window.addEventListener(
+  'scroll',
+  () => {
+    if (!scrollFrame) scrollFrame = requestAnimationFrame(updateProgress);
+  },
+  { passive: true },
+);
+window.addEventListener('resize', updateProgress, { passive: true });
+updateProgress();
+
+let seen;
+try {
+  seen = sessionStorage.getItem('aurum:preloader') === 'seen';
+  sessionStorage.setItem('aurum:preloader', 'seen');
+} catch {
+  seen = true;
+}
+if (!seen && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const loader = document.createElement('div');
+  loader.className = 'preloader';
+  loader.setAttribute('aria-hidden', 'true');
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  const rect = document.createElementNS(ns, 'rect');
+  for (const [key, value] of Object.entries({
+    x: '12',
+    y: '12',
+    width: '76',
+    height: '76',
+    pathLength: '1',
+  }))
+    rect.setAttribute(key, value);
+  const monogram = document.createElementNS(ns, 'text');
+  monogram.setAttribute('x', '50');
+  monogram.setAttribute('y', '60');
+  monogram.textContent = CONFIG.brandName
+    .split(/\s+/)
+    .map((word) => word[0])
+    .slice(0, 2)
+    .join('');
+  svg.append(rect, monogram);
+  loader.append(svg);
+  document.body.append(loader);
+  setTimeout(() => loader.remove(), 1400);
+}
+
+if (document.body.dataset.page === 'design')
+  import('./design.js').then(({ initDesign }) => initDesign());
+import('./three-bg.js').then(({ initAtmosphere }) => initAtmosphere());

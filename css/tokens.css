@@ -1,0 +1,71 @@
+@font-face {
+  font-family: 'Cormorant Garamond';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/assets/fonts/cormorant-garamond-cyrillic-400-normal.woff2') format('woff2');
+  unicode-range: U+0400-052F, U+2DE0-2DFF, U+A640-A69F;
+}
+@font-face {
+  font-family: 'Cormorant Garamond';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/assets/fonts/cormorant-garamond-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Cormorant Garamond';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/assets/fonts/cormorant-garamond-cyrillic-400-italic.woff2') format('woff2');
+  unicode-range: U+0400-052F, U+2DE0-2DFF, U+A640-A69F;
+}
+@font-face {
+  font-family: 'Cormorant Garamond';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/assets/fonts/cormorant-garamond-latin-400-italic.woff2') format('woff2');
+}
+@font-face {
+  font-family: Jost;
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url('/assets/fonts/jost-cyrillic-300-normal.woff2') format('woff2');
+  unicode-range: U+0400-052F, U+2DE0-2DFF, U+A640-A69F;
+}
+@font-face {
+  font-family: Jost;
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url('/assets/fonts/jost-latin-300-normal.woff2') format('woff2');
+}
+:root {
+  --bg: #070707;
+  --bg-2: #0e0e0e;
+  --surface: #121212;
+  --surface-2: #171717;
+  --gold: #c9a55c;
+  --gold-light: #e8d3a0;
+  --gold-dark: #8c6d2f;
+  --text: #ede6d6;
+  --text-muted: #8f8778;
+  --text-secondary: #b9b0a0;
+  --danger: #c25b4e;
+  --success: #7ba37a;
+  --line: rgb(201 165 92 / 35%);
+  --line-soft: rgb(201 165 92 / 15%);
+  --gold-gradient: linear-gradient(135deg, #8c6d2f, #e8d3a0, #c9a55c);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-1: 400ms;
+  --dur-2: 650ms;
+  --dur-3: 900ms;
+  --radius: 2px;
+  --container: 1280px;
+  --gutter: clamp(20px, 5vw, 80px);
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-body: Jost, system-ui, sans-serif;
+}

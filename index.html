@@ -6,19 +6,84 @@
     <meta name="robots" content="noindex, nofollow" />
     <title></title>
     <link rel="icon" href="/assets/icons/favicon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/css/foundation.css" />
-    <script type="module" src="/js/foundation.js"></script>
+    <link
+      rel="preload"
+      href="/assets/fonts/cormorant-garamond-cyrillic-400-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="/css/tokens.css" />
+    <link rel="stylesheet" href="/css/base.css" />
+    <link rel="stylesheet" href="/css/components.css" />
+    <link rel="stylesheet" href="/css/animations.css" />
+    <link rel="stylesheet" href="/css/pages.css" />
+    <script type="module" src="/js/app.js"></script>
   </head>
-  <body>
+  <body data-page="home">
     <a class="skip-link" href="#main" data-i18n="skipToContent"></a>
+    <div class="ambient is-fallback" data-atmosphere aria-hidden="true"></div>
+    <header data-site-header></header>
     <main id="main" tabindex="-1">
-      <p class="eyebrow" data-i18n="foundationStage"></p>
-      <h1 data-brand></h1>
-      <h2 data-i18n="foundationTitle"></h2>
-      <p data-i18n="foundationDescription"></p>
-      <p data-i18n="foundationDetails"></p>
-      <p class="mode" data-i18n="foundationMode"></p>
+      <section class="hero">
+        <div class="orbital" aria-hidden="true"><span></span></div>
+        <div class="container hero-content">
+          <p class="eyebrow" data-i18n="heroEyebrow"></p>
+          <h1>
+            <span class="title-mask"><span data-i18n="heroLineOne"></span></span>
+            <span class="title-mask"
+              ><span><em data-i18n="heroLineTwo"></em></span
+            ></span>
+            <span class="title-mask"><span data-i18n="heroLineThree"></span></span>
+          </h1>
+          <p class="hero-description" data-i18n="heroDescription"></p>
+          <div class="cluster hero-actions">
+            <a class="btn btn-primary" href="/design.html#components" data-i18n="heroExplore"></a>
+            <a class="text-link" href="#philosophy" data-i18n="heroPhilosophy"></a>
+          </div>
+          <p class="hero-index" data-i18n="heroIndex"></p>
+        </div>
+        <p class="hero-caption" data-i18n="heroCaption"></p>
+      </section>
+      <div class="container"><div class="rule" aria-hidden="true"></div></div>
+      <section class="section container" id="philosophy">
+        <div class="section-heading" data-reveal>
+          <div>
+            <span class="eyebrow" data-i18n="philosophyEyebrow"></span>
+            <h2 data-i18n="philosophyTitle"></h2>
+          </div>
+        </div>
+        <div class="grid grid-2" data-reveal>
+          <p class="philosophy-copy" data-i18n="philosophyQuote"></p>
+          <p class="philosophy-aside" data-i18n="philosophyBody"></p>
+        </div>
+        <div class="values">
+          <div data-reveal>
+            <span class="value-number" data-i18n="valueNumberOne"></span>
+            <h3 data-i18n="valueOneTitle"></h3>
+            <p data-i18n="valueOneBody"></p>
+          </div>
+          <div data-reveal>
+            <span class="value-number" data-i18n="valueNumberTwo"></span>
+            <h3 data-i18n="valueTwoTitle"></h3>
+            <p data-i18n="valueTwoBody"></p>
+          </div>
+          <div data-reveal>
+            <span class="value-number" data-i18n="valueNumberThree"></span>
+            <h3 data-i18n="valueThreeTitle"></h3>
+            <p data-i18n="valueThreeBody"></p>
+          </div>
+        </div>
+      </section>
+      <section class="container section" data-reveal>
+        <div class="invitation">
+          <span class="eyebrow" data-i18n="invitationEyebrow"></span>
+          <h2 data-i18n="invitationTitle"></h2>
+          <p data-i18n="invitationBody"></p>
+          <a class="btn btn-outline" href="/design.html" data-i18n="invitationButton"></a>
+        </div>
+      </section>
     </main>
-    <footer><small data-i18n="demoDisclaimer"></small></footer>
+    <footer data-site-footer></footer>
   </body>
 </html>

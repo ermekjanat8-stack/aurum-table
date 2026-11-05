@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import messages from '../js/i18n/ru.js';
 
 // Только loopback: этот набор никогда не выполняет запросы к production.
 const origin = 'http://127.0.0.1:5000';
@@ -7,12 +8,18 @@ const origin = 'http://127.0.0.1:5000';
 test('Hosting отдаёт стартовую страницу и ES-модули', async () => {
   const page = await fetch(`${origin}/`);
   assert.equal(page.status, 200);
-  assert.match(await page.text(), /type="module" src="\/js\/foundation.js"/);
+  assert.match(await page.text(), /type="module" src="\/js\/app.js"/);
   for (const path of [
-    '/js/foundation.js',
+    '/js/app.js',
+    '/design.html',
+    '/js/ui.js',
+    '/js/three-bg.js',
+    '/css/tokens.css',
+    '/css/components.css',
+    '/assets/fonts/jost-cyrillic-300-normal.woff2',
     '/js/config.js',
     '/js/i18n/ru.js',
-    '/css/foundation.css',
+    '/css/base.css',
   ]) {
     const response = await fetch(`${origin}${path}`);
     assert.equal(response.status, 200, path);
@@ -57,4 +64,40 @@ test('Неизвестный адрес возвращает настоящую 
   const response = await fetch(`${origin}/missing-page`);
   assert.equal(response.status, 404);
   assert.match(await response.text(), /data-page="404"/);
+});
+
+test('Локальные ссылки HTML, CSS и ES-модулей не ведут к отсутствующим ресурсам', async () => {
+  const pending = ['/', '/design.html', '/404.html'];
+  const checked = new Set();
+  while (pending.length) {
+    const path = pending.pop();
+    if (checked.has(path)) continue;
+    checked.add(path);
+    const response = await fetch(`${origin}${path}`);
+    assert.equal(response.status, path === '/404.html' ? 404 : 200, path);
+    const type = response.headers.get('content-type') || '';
+    if (!/html|css|javascript/.test(type)) continue;
+    const source = await response.text();
+    const references = type.includes('html')
+      ? [...source.matchAll(/(?:src|href)="([^"]+)"/g)].map((match) => match[1])
+      : type.includes('css')
+        ? [...source.matchAll(/url\(['"]?([^)'"\s]+)/g)].map((match) => match[1])
+        : [...source.matchAll(/(?:from\s*|import\s*\()(['"])([^'"]+)\1/g)].map((match) => match[2]);
+    for (const reference of references) {
+      if (reference.startsWith('#')) continue;
+      const url = new URL(reference, `${origin}${path}`);
+      if (url.origin === origin) pending.push(url.pathname);
+    }
+  }
+  assert.ok(checked.size >= 25, `Checked ${checked.size} resources`);
+});
+
+test('Тексты, подписи контролов и alt в HTML имеют русские переводы', async () => {
+  for (const path of ['/', '/design.html', '/404.html']) {
+    const source = await (await fetch(`${origin}${path}`)).text();
+    for (const [, key] of source.matchAll(/data-i18n(?:-label|-alt)?="([^"]+)"/g)) {
+      assert.equal(typeof messages[key], 'string', `${path}: ${key}`);
+      assert.ok(messages[key].trim().length, `${path}: empty ${key}`);
+    }
+  }
 });
