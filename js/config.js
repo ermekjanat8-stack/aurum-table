@@ -1,0 +1,23 @@
+export const CONFIG = Object.freeze({
+  brandName: 'AURUM TABLE',
+  defaultLanguage: 'ru',
+  supportedLanguages: Object.freeze(['ru', 'kk', 'en']),
+  locale: 'ru-KZ',
+  currency: 'KZT',
+  timeZone: 'Asia/Almaty',
+  phoneCountryCode: '+7',
+  firebasePlan: 'spark',
+  demoMode: true,
+  catalog: Object.freeze({ cacheTtlMs: 30 * 60 * 1000, pageSize: 24, seedDocumentLimit: 400 }),
+  orders: Object.freeze({ maxDistinctItems: 8 }),
+  payments: Object.freeze({ provider: 'manual', mockEnabled: false }),
+  cloudinary: Object.freeze({ cloudName: '', unsignedUploadPreset: '' }),
+  media: Object.freeze({ imageMaxWidth: 1600, imageTargetBytes: 300 * 1024, musicUrl: null }),
+  emulators: Object.freeze({
+    projectId: 'demo-aurum-table',
+    host: '127.0.0.1',
+    authPort: 9099,
+    firestorePort: 8080,
+    hostingPort: 5000,
+  }),
+});

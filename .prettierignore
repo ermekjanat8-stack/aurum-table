@@ -1,0 +1,9 @@
+node_modules/
+public/
+.firebase/
+package-lock.json
+PROMPT.md
+ZERO_COST_PATCH.md
+*-debug.log
+*-debug.*.log
+firestore.rules

@@ -1,0 +1,9 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // До этапа 2 доступ полностью закрыт, включая публичный каталог.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
