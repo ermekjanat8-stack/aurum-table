@@ -5,7 +5,14 @@ import { initCursor } from './cursor.js';
 import { initTransitions } from './router-transitions.js';
 
 initUI();
-const titles = { home: 'homeTitle', design: 'designTitle', 404: 'notFoundTitle' };
+const titles = {
+  home: 'homeTitle',
+  design: 'designTitle',
+  404: 'notFoundTitle',
+  login: 'authLoginTitle',
+  register: 'authRegisterTitle',
+  reset: 'authResetTitle',
+};
 document.title = `${CONFIG.brandName} — ${t(titles[document.body.dataset.page] || 'homeTitle')}`;
 initCursor();
 initTransitions();
@@ -69,4 +76,6 @@ if (!seen && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
 
 if (document.body.dataset.page === 'design')
   import('./design.js').then(({ initDesign }) => initDesign());
+if (['login', 'register', 'reset'].includes(document.body.dataset.page))
+  import('./auth-page.js').then(({ initAuthPage }) => initAuthPage());
 import('./three-bg.js').then(({ initAtmosphere }) => initAtmosphere());

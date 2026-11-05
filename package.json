@@ -5,12 +5,15 @@
   "type": "module",
   "description": "Статический проект премиальной доставки на Firebase Spark",
   "engines": {
-    "node": ">=24.0.0 <25"
+    "node": ">=24.15.0 <25"
   },
   "scripts": {
     "prepare:hosting": "node scripts/prepare-hosting.mjs",
     "predev": "npm run prepare:hosting",
-    "dev": "node scripts/emulators.mjs hosting",
+    "dev": "node scripts/emulators.mjs all",
+    "predev:hosting": "npm run prepare:hosting",
+    "dev:hosting": "node scripts/emulators.mjs hosting",
+    "setup:java": "node scripts/setup-java.mjs",
     "preemulators": "npm run prepare:hosting",
     "emulators": "node scripts/emulators.mjs all",
     "lint": "eslint . --max-warnings 0",
@@ -18,13 +21,19 @@
     "format:check": "prettier . --check",
     "pretest": "npm run prepare:hosting",
     "test": "node scripts/emulators.mjs test",
+    "pretest:hosting": "npm run prepare:hosting",
+    "test:hosting": "node scripts/emulators.mjs hosting-test",
     "check": "npm run lint && npm run format:check && npm test"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@firebase/rules-unit-testing": "3.0.4",
+    "dompurify": "3.4.17",
     "eslint": "10.14.0",
+    "firebase": "10.14.1",
     "firebase-tools": "15.35.0",
     "globals": "17.14.0",
+    "jsdom": "31.0.0",
     "prettier": "3.9.10"
   }
 }

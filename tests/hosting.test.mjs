@@ -3,7 +3,9 @@ import test from 'node:test';
 import messages from '../js/i18n/ru.js';
 
 // Только loopback: этот набор никогда не выполняет запросы к production.
-const origin = 'http://127.0.0.1:5000';
+const origin = process.env.TEST_HOSTING_ORIGIN || 'http://127.0.0.1:15000';
+if (new URL(origin).hostname !== '127.0.0.1')
+  throw new Error('Tests require a loopback Hosting Emulator');
 
 test('Hosting отдаёт стартовую страницу и ES-модули', async () => {
   const page = await fetch(`${origin}/`);
@@ -67,7 +69,14 @@ test('Неизвестный адрес возвращает настоящую 
 });
 
 test('Локальные ссылки HTML, CSS и ES-модулей не ведут к отсутствующим ресурсам', async () => {
-  const pending = ['/', '/design.html', '/404.html'];
+  const pending = [
+    '/',
+    '/design.html',
+    '/404.html',
+    '/login.html',
+    '/register.html',
+    '/reset-password.html',
+  ];
   const checked = new Set();
   while (pending.length) {
     const path = pending.pop();
@@ -93,7 +102,14 @@ test('Локальные ссылки HTML, CSS и ES-модулей не вед
 });
 
 test('Тексты, подписи контролов и alt в HTML имеют русские переводы', async () => {
-  for (const path of ['/', '/design.html', '/404.html']) {
+  for (const path of [
+    '/',
+    '/design.html',
+    '/404.html',
+    '/login.html',
+    '/register.html',
+    '/reset-password.html',
+  ]) {
     const source = await (await fetch(`${origin}${path}`)).text();
     for (const [, key] of source.matchAll(/data-i18n(?:-label|-alt)?="([^"]+)"/g)) {
       assert.equal(typeof messages[key], 'string', `${path}: ${key}`);

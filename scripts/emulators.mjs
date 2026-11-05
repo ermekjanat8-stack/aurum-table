@@ -1,11 +1,12 @@
 import { spawn } from 'node:child_process';
-import { resolve } from 'node:path';
+import { delimiter, resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { CONFIG } from '../js/config.js';
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 const mode = process.argv[2];
-if (!['hosting', 'all', 'test'].includes(mode)) {
+if (!['hosting', 'all', 'test', 'hosting-test'].includes(mode)) {
   throw new Error('Use emulator mode: hosting, all, or test');
 }
 
@@ -15,22 +16,58 @@ const environment = {
   CI: 'true',
   NO_UPDATE_NOTIFIER: '1',
   XDG_CONFIG_HOME: resolve(projectRoot, '.firebase/cli-config'),
+  FIREBASE_EMULATORS_PATH: resolve(projectRoot, '.firebase/emulator-binaries'),
 };
 delete environment.FIREBASE_TOKEN;
 delete environment.GOOGLE_APPLICATION_CREDENTIALS;
 
-const command = mode === 'test' ? 'emulators:exec' : 'emulators:start';
-const services = mode === 'all' ? 'auth,firestore,hosting' : 'hosting';
+const javaRoot = resolve(projectRoot, '.tools/java');
+if (process.platform === 'win32' && existsSync(javaRoot)) {
+  const runtime = readdirSync(javaRoot).find((directory) =>
+    existsSync(resolve(javaRoot, directory, 'bin/java.exe')),
+  );
+  if (runtime) {
+    const pathKey = Object.keys(environment).find((key) => key.toLowerCase() === 'path') || 'Path';
+    environment[pathKey] =
+      `${resolve(javaRoot, runtime, 'bin')}${delimiter}${environment[pathKey] || ''}`;
+    environment.JAVA_HOME = resolve(javaRoot, runtime);
+  }
+}
+
+const testing = mode === 'test' || mode === 'hosting-test';
+const command = testing ? 'emulators:exec' : 'emulators:start';
+const services = mode === 'all' || mode === 'test' ? 'auth,firestore,hosting' : 'hosting';
 const args = [
   resolve(projectRoot, 'node_modules/firebase-tools/lib/bin/firebase.js'),
   command,
   '--only',
   services,
   '--project',
-  CONFIG.emulators.projectId,
+  testing ? `${CONFIG.emulators.projectId}-tests` : CONFIG.emulators.projectId,
   '--non-interactive',
 ];
-if (mode === 'test') args.push('node --test tests/hosting.test.mjs');
+if (testing) {
+  const testConfiguration = JSON.parse(readFileSync(resolve(projectRoot, 'firebase.json'), 'utf8'));
+  testConfiguration.hosting.public = '../public';
+  testConfiguration.firestore.rules = resolve(projectRoot, 'firestore.rules');
+  testConfiguration.firestore.indexes = resolve(projectRoot, 'firestore.indexes.json');
+  testConfiguration.emulators.auth.port = 19099;
+  testConfiguration.emulators.firestore.port = 18080;
+  testConfiguration.emulators.hosting.port = 15000;
+  testConfiguration.emulators.hub = { host: '127.0.0.1', port: 14400 };
+  testConfiguration.emulators.logging = { host: '127.0.0.1', port: 14500 };
+  mkdirSync(resolve(projectRoot, '.firebase'), { recursive: true });
+  const filename = resolve(projectRoot, '.firebase/test-config.json');
+  writeFileSync(filename, JSON.stringify(testConfiguration));
+  args.push('--config', filename);
+  environment.TEST_HOSTING_ORIGIN = 'http://127.0.0.1:15000';
+}
+if (testing)
+  args.push(
+    mode === 'test'
+      ? 'node --test --test-concurrency=1 tests/*.test.mjs'
+      : 'node --test tests/hosting.test.mjs',
+  );
 
 const child = spawn(process.execPath, args, {
   cwd: projectRoot,

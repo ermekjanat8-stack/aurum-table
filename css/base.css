@@ -261,6 +261,11 @@ small {
   font-size: 11px;
   letter-spacing: 0.1em;
 }
+.auth-header-link {
+  font-size: 11px;
+  color: var(--gold-light);
+  white-space: nowrap;
+}
 .menu-button {
   display: none;
 }

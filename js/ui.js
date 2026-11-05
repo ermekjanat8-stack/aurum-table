@@ -38,6 +38,11 @@ function renderChrome() {
     const actions = el('div', { class: 'header-actions' });
     actions.append(
       el('span', { class: 'language-label', 'aria-label': t('currentLanguage') }, t('languageRu')),
+      el(
+        'a',
+        { class: 'auth-header-link', href: '/login.html', 'data-auth-link': '' },
+        t('authLoginLink'),
+      ),
     );
     const menu = el(
       'button',

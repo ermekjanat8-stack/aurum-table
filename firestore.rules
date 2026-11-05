@@ -1,9 +1,98 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // До этапа 2 доступ полностью закрыт, включая публичный каталог.
-    match /{document=**} {
-      allow read, write: if false;
+    function signedIn() { return request.auth != null; }
+    function own(uid) { return signedIn() && request.auth.uid == uid; }
+    function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function activeUser() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && profile().blocked == false; }
+    function hasRole(roles) { return activeUser() && profile().role in roles; }
+    function bounded() { return request.query.limit != null && request.query.limit <= 50; }
+    function ownRestaurant(restaurantId) { return hasRole(['manager']) && profile().restaurantId == restaurantId; }
+    function publicRestaurant(restaurantId) { return get(/databases/$(database)/documents/restaurants/$(restaurantId)).data.active == true; }
+    function catalogAccess(data) { return publicRestaurant(data.restaurantId) || ownRestaurant(data.restaurantId) || hasRole(['admin']); }
+    function ownRecord(data) { return activeUser() && data.userId == request.auth.uid; }
+    function staffRecord(data) { return hasRole(['admin', 'operator']) || ownRestaurant(data.restaurantId); }
+    function validName(name) { return name is string && name.size() >= 2 && name.size() <= 80 && !name.matches('.*[\\n\\r\\t].*'); }
+    function validPhone(phone) { return phone is string && phone.matches('^\\+7[0-9]{10}$'); }
+    function validLanguage(language) { return language in ['ru', 'kk', 'en']; }
+    function validNewProfile(uid, data) {
+      return own(uid)
+        && data.keys().hasAll(['uid', 'name', 'email', 'phone', 'role', 'bonusPoints', 'membershipTier', 'blocked', 'lang', 'addresses', 'favorites', 'dietaryRestrictions', 'createdAt', 'updatedAt', 'consent'])
+        && data.keys().hasOnly(['uid', 'name', 'email', 'phone', 'role', 'bonusPoints', 'membershipTier', 'blocked', 'lang', 'addresses', 'favorites', 'dietaryRestrictions', 'createdAt', 'updatedAt', 'consent'])
+        && data.uid == uid && data.email == request.auth.token.email
+        && data.role == 'customer' && data.bonusPoints is int && data.bonusPoints == 0 && data.membershipTier == 'none' && data.blocked == false
+        && validName(data.name) && validPhone(data.phone) && validLanguage(data.lang)
+        && data.addresses == [] && data.favorites == [] && data.dietaryRestrictions == []
+        && data.createdAt == request.time && data.updatedAt == request.time
+        && data.consent is map && data.consent.keys().hasAll(['version', 'acceptedAt']) && data.consent.keys().hasOnly(['version', 'acceptedAt'])
+        && data.consent.version == '2026-11-06' && data.consent.acceptedAt == request.time;
     }
+    match /users/{uid} {
+      allow get: if own(uid) || hasRole(['admin']);
+      allow list: if hasRole(['admin']) && bounded();
+      allow create: if validNewProfile(uid, request.resource.data);
+      allow update: if own(uid) && activeUser()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'lang', 'updatedAt'])
+        && validName(request.resource.data.name) && validPhone(request.resource.data.phone)
+        && validLanguage(request.resource.data.lang) && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+    match /restaurants/{id} {
+      allow get: if resource.data.active == true || ownRestaurant(id) || hasRole(['admin']);
+      allow list: if bounded() && (resource.data.active == true || ownRestaurant(id) || hasRole(['admin']));
+      allow write: if false;
+    }
+    match /{collectionName}/{id} {
+      allow get: if collectionName in ['dishes', 'categories', 'chefs'] && catalogAccess(resource.data);
+      allow list: if collectionName in ['dishes', 'categories', 'chefs'] && bounded() && catalogAccess(resource.data);
+    }
+    match /wines/{id} {
+      allow get: if resource.data.available == true || hasRole(['admin']);
+      allow list: if bounded() && (resource.data.available == true || hasRole(['admin']));
+      allow write: if false;
+    }
+    match /articles/{id} {
+      allow get: if resource.data.status == 'published' || hasRole(['admin']);
+      allow list: if bounded() && (resource.data.status == 'published' || hasRole(['admin']));
+      allow write: if false;
+    }
+    match /reviews/{id} {
+      allow get: if resource.data.approved == true || ownRecord(resource.data) || hasRole(['admin']);
+      allow list: if bounded() && (resource.data.approved == true || ownRecord(resource.data) || hasRole(['admin']));
+      allow write: if false;
+    }
+    match /settings/catalogVersion { allow get: if true; allow list, write: if false; }
+    match /orders/{id} {
+      allow get: if ownRecord(resource.data) || staffRecord(resource.data) || (hasRole(['courier']) && resource.data.courierId == request.auth.uid);
+      allow list: if bounded() && (ownRecord(resource.data) || staffRecord(resource.data) || (hasRole(['courier']) && resource.data.courierId == request.auth.uid));
+      // Запись открывается только вместе с проверкой сумм на этапе 4.
+      allow write: if false;
+    }
+    match /{collectionName}/{id} {
+      allow get: if collectionName in ['reservations', 'chefHomeRequests'] && (ownRecord(resource.data) || staffRecord(resource.data));
+      allow list: if collectionName in ['reservations', 'chefHomeRequests'] && bounded() && (ownRecord(resource.data) || staffRecord(resource.data));
+    }
+    match /notifications/{id} {
+      allow get: if ownRecord(resource.data);
+      allow list: if bounded() && ownRecord(resource.data);
+      allow write: if false;
+    }
+    match /memberships/{id} {
+      allow get: if ownRecord(resource.data) || hasRole(['admin']);
+      allow list: if bounded() && (ownRecord(resource.data) || hasRole(['admin']));
+      allow write: if false;
+    }
+    match /payments/{id} {
+      allow get: if hasRole(['admin', 'operator']) || ownRecord(get(/databases/$(database)/documents/orders/$(resource.data.orderId)).data);
+      allow list: if bounded() && (hasRole(['admin', 'operator']) || ownRecord(get(/databases/$(database)/documents/orders/$(resource.data.orderId)).data));
+      allow write: if false;
+    }
+    match /giftCards/{hash} {
+      allow get: if activeUser() && hash.matches('^[a-f0-9]{64}$');
+      allow list, write: if false;
+    }
+    match /stats/{id} { allow get: if hasRole(['admin']); allow list, write: if false; }
+    match /auditLog/{id} { allow get: if hasRole(['admin']); allow list: if hasRole(['admin']) && bounded(); allow write: if false; }
+    match /{document=**} { allow read, write: if false; }
   }
 }
