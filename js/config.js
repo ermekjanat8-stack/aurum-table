@@ -16,8 +16,8 @@ export const CONFIG = Object.freeze({
   emulators: Object.freeze({
     projectId: 'demo-aurum-table',
     host: '127.0.0.1',
-    authPort: 9099,
-    firestorePort: 8080,
-    hostingPort: 5000,
+    authPort: 5561,
+    firestorePort: 5562,
+    hostingPort: 5560,
   }),
 });

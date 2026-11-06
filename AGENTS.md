@@ -21,7 +21,7 @@
 
 - `npm ci --ignore-scripts` — установка фиксированных зависимостей.
 - `npm run setup:java` — локальная Temurin JRE 21 для Windows x64 в `.tools/`, с SHA-256, без изменения системных настроек; можно использовать установленный JDK 21+.
-- `npm run dev` / `npm run emulators` — Auth 9099, Firestore 8080, Hosting 5000; локальная Java подхватывается автоматически.
+- `npm run dev` / `npm run emulators` — Hosting 5560, Auth 5561, Firestore 5562; Hub 5563, Logging 5564, Firestore websocket 5565. Локальная Java подхватывается автоматически.
 - `npm run dev:hosting` — только статический Hosting, без входа и БД.
 - `npm run prepare:hosting` — копирование публичных файлов без сборки JS/CSS.
 - `npm run lint` — ESLint, без предупреждений.

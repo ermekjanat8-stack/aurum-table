@@ -53,6 +53,7 @@ if (testing) {
   testConfiguration.firestore.indexes = resolve(projectRoot, 'firestore.indexes.json');
   testConfiguration.emulators.auth.port = 19099;
   testConfiguration.emulators.firestore.port = 18080;
+  testConfiguration.emulators.firestore.websocketPort = 19150;
   testConfiguration.emulators.hosting.port = 15000;
   testConfiguration.emulators.hub = { host: '127.0.0.1', port: 14400 };
   testConfiguration.emulators.logging = { host: '127.0.0.1', port: 14500 };

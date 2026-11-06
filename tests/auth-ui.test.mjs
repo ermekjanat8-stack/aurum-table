@@ -2,10 +2,13 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
+import { CONFIG } from '../js/config.js';
 
 async function mount(page, service) {
   const source = await readFile(new URL(`../${page}.html`, import.meta.url), 'utf8');
-  const dom = new JSDOM(source, { url: `http://127.0.0.1:5000/${page}.html` });
+  const dom = new JSDOM(source, {
+    url: `http://127.0.0.1:${CONFIG.emulators.hostingPort}/${page}.html`,
+  });
   const properties = new Map();
   for (const key of [
     'window',
