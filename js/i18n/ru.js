@@ -1,4 +1,7 @@
+import { catalogMessages } from './catalog-ru.js';
+
 export default Object.freeze({
+  ...catalogMessages,
   skipToContent: 'Перейти к содержимому',
   foundationTitle: 'Фундамент проекта',
   foundationStage: 'Этап 0',

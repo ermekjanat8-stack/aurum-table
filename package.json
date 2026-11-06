@@ -14,6 +14,8 @@
     "predev:hosting": "npm run prepare:hosting",
     "dev:hosting": "node scripts/emulators.mjs hosting",
     "setup:java": "node scripts/setup-java.mjs",
+    "seed": "node scripts/seed-emulator.mjs",
+    "check:links": "node scripts/check-links.mjs",
     "preemulators": "npm run prepare:hosting",
     "emulators": "node scripts/emulators.mjs all",
     "lint": "eslint . --max-warnings 0",

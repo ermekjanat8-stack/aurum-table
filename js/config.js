@@ -8,7 +8,12 @@ export const CONFIG = Object.freeze({
   phoneCountryCode: '+7',
   firebasePlan: 'spark',
   demoMode: true,
-  catalog: Object.freeze({ cacheTtlMs: 30 * 60 * 1000, pageSize: 24, seedDocumentLimit: 400 }),
+  catalog: Object.freeze({
+    cacheTtlMs: 30 * 60 * 1000,
+    pageSize: 24,
+    maxDocuments: 400,
+    seedDocumentLimit: 400,
+  }),
   orders: Object.freeze({ maxDistinctItems: 8 }),
   payments: Object.freeze({ provider: 'manual', mockEnabled: false }),
   cloudinary: Object.freeze({ cloudName: '', unsignedUploadPreset: '' }),

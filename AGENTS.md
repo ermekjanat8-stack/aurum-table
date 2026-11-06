@@ -24,6 +24,8 @@
 - `npm run dev` / `npm run emulators` — Hosting 5560, Auth 5561, Firestore 5562; Hub 5563, Logging 5564, Firestore websocket 5565. Локальная Java подхватывается автоматически.
 - `npm run dev:hosting` — только статический Hosting, без входа и БД.
 - `npm run prepare:hosting` — копирование публичных файлов без сборки JS/CSS.
+- `npm run seed` — 43 документа демо-каталога в уже работающий loopback Firestore; полный dev делает это сам, существующая версия сохраняется.
+- `npm run check:links` — проверка локальных изображений демо-каталога.
 - `npm run lint` — ESLint, без предупреждений.
 - `npm run format:check` / `npm run format` — проверка / применение Prettier.
 - `npm test` — Auth 19099, Firestore 18080, Hosting 15000, demo-aurum-table-tests: Rules, реальная Auth-интеграция, DOM и HTTP-тесты; нужна Java 21+, аккаунт не нужен.

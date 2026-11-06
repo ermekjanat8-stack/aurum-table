@@ -35,7 +35,7 @@ if (process.platform === 'win32' && existsSync(javaRoot)) {
 }
 
 const testing = mode === 'test' || mode === 'hosting-test';
-const command = testing ? 'emulators:exec' : 'emulators:start';
+const command = testing || mode === 'all' ? 'emulators:exec' : 'emulators:start';
 const services = mode === 'all' || mode === 'test' ? 'auth,firestore,hosting' : 'hosting';
 const args = [
   resolve(projectRoot, 'node_modules/firebase-tools/lib/bin/firebase.js'),
@@ -69,6 +69,7 @@ if (testing)
       ? 'node --test --test-concurrency=1 tests/*.test.mjs'
       : 'node --test tests/hosting.test.mjs',
   );
+if (mode === 'all') args.push('node scripts/seed-emulator.mjs --serve');
 
 const child = spawn(process.execPath, args, {
   cwd: projectRoot,

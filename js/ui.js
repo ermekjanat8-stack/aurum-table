@@ -30,9 +30,9 @@ function renderChrome() {
     const inner = el('div', { class: 'container header-inner' });
     const nav = el('nav', { class: 'site-nav', id: 'site-nav', 'aria-label': t('mainNavigation') });
     for (const [label, href] of [
+      ['navRestaurants', '/restaurants.html'],
+      ['navSeason', '/#season'],
       ['navPhilosophy', '/#philosophy'],
-      ['navCollection', '/design.html#components'],
-      ['navDetails', '/design.html#forms'],
     ])
       nav.append(el('a', { href, class: 'text-link' }, t(label)));
     const actions = el('div', { class: 'header-actions' });
@@ -87,6 +87,7 @@ function renderChrome() {
     const links = el('div', { class: 'footer-links' });
     links.append(
       el('a', { class: 'text-link', href: '/#philosophy' }, t('navPhilosophy')),
+      el('a', { class: 'text-link', href: '/restaurants.html' }, t('navRestaurants')),
       el('a', { class: 'text-link', href: '/design.html' }, t('designCollection')),
       el('a', { class: 'text-link', href: '#main' }, t('backToTop')),
     );

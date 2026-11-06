@@ -12,6 +12,8 @@ const titles = {
   login: 'authLoginTitle',
   register: 'authRegisterTitle',
   reset: 'authResetTitle',
+  restaurants: 'restaurantsTitle',
+  restaurant: 'restaurantTitle',
 };
 document.title = `${CONFIG.brandName} — ${t(titles[document.body.dataset.page] || 'homeTitle')}`;
 initCursor();
@@ -78,4 +80,6 @@ if (document.body.dataset.page === 'design')
   import('./design.js').then(({ initDesign }) => initDesign());
 if (['login', 'register', 'reset'].includes(document.body.dataset.page))
   import('./auth-page.js').then(({ initAuthPage }) => initAuthPage());
+if (['home', 'restaurants', 'restaurant'].includes(document.body.dataset.page))
+  import('./catalog-page.js').then(({ initCatalogPage }) => initCatalogPage());
 import('./three-bg.js').then(({ initAtmosphere }) => initAtmosphere());
