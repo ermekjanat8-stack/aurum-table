@@ -21,7 +21,7 @@ export function createAuthService({
     const user = auth.currentUser;
     if (!user) return { user: null, profile: null };
     const profile = await store.getUserProfile(user.uid);
-    if (profile?.blocked) {
+    if (profile?.blocked && !profile.closedAt) {
       await authSdk.signOut(auth);
       throw Object.assign(new Error('Account is blocked'), { code: 'app/blocked' });
     }
@@ -112,6 +112,30 @@ export function createAuthService({
     async logout() {
       const { auth, authSdk } = await getContext();
       await authSdk.signOut(auth);
+    },
+    async reauthenticate(password, provider = 'password') {
+      const { auth, authSdk } = await getContext();
+      const user = auth.currentUser;
+      if (!user)
+        throw Object.assign(new Error('Sign in required'), { code: 'auth/user-token-expired' });
+      if (provider === 'google')
+        await authSdk.reauthenticateWithPopup(user, new authSdk.GoogleAuthProvider());
+      else
+        await authSdk.reauthenticateWithCredential(
+          user,
+          authSdk.EmailAuthProvider.credential(user.email, password),
+        );
+      await user.getIdToken(true);
+    },
+    async deleteCurrentUser(expectedUid) {
+      const { auth, authSdk } = await getContext();
+      if (!auth.currentUser || (expectedUid && auth.currentUser.uid !== expectedUid))
+        throw Object.assign(new Error('Sign in required'), { code: 'auth/user-token-expired' });
+      if (!(await store.getUserProfile(auth.currentUser.uid))?.closedAt)
+        throw Object.assign(new Error('Personal data must be erased first'), {
+          code: 'app/validation',
+        });
+      await authSdk.deleteUser(auth.currentUser);
     },
     async resetPassword(email) {
       const normalized = normalizeEmail(email);

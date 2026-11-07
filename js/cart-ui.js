@@ -7,6 +7,23 @@ import { money, restaurantUrl, dishCard } from './catalog-view.js';
 import { el } from './ui.js';
 import { t } from './i18n.js';
 import { showToast as toast } from './toast.js';
+import { dietaryWarnings } from './account-model.js';
+import { messageKey } from './catalog.js';
+
+export function appendDietaryWarnings(target, lines, catalog, profile) {
+  const warnings = dietaryWarnings(lines, catalog, profile?.dietaryRestrictions);
+  for (const warning of warnings) {
+    const [type, code] = warning.restriction.split(':');
+    target.append(
+      el(
+        'p',
+        { class: 'notice' },
+        t('accountDietWarning', { name: warning.name, restriction: t(messageKey(type, code)) }),
+      ),
+    );
+  }
+  if (warnings.length) target.append(el('p', { class: 'field-help' }, t('catalogAllergyNotice')));
+}
 
 export function errorMessage(error) {
   return t(
@@ -66,10 +83,17 @@ export function cartWarnings(state, target) {
     target.append(box);
   }
 }
-export function renderCart(target, state, catalog, policy, { compact = false } = {}) {
+export function renderCart(
+  target,
+  state,
+  catalog,
+  policy,
+  { compact = false, profile = null } = {},
+) {
   const focused = document.activeElement?.dataset?.cartFocus;
   target.replaceChildren();
   cartWarnings(state, target);
+  appendDietaryWarnings(target, state.items, catalog, profile);
   if (!state.items.length) {
     target.append(
       el('h2', {}, t('cartEmpty')),
@@ -213,7 +237,7 @@ export function renderCart(target, state, catalog, policy, { compact = false } =
 }
 
 export function initCartUI({ store = cartStore, auth = authService } = {}) {
-  let catalog, policy, loading;
+  let catalog, policy, loading, profile;
   const drawer = document.querySelector('[data-cart-content]');
   const page = document.querySelector('[data-cart-page]');
   const load = () =>
@@ -236,22 +260,35 @@ export function initCartUI({ store = cartStore, auth = authService } = {}) {
         t('cartCount', { count: state.items.reduce((sum, line) => sum + line.quantity, 0) }),
       );
     if (catalog && drawer?.closest('dialog').open)
-      renderCart(drawer, state, catalog, policy, { compact: true });
-    if (catalog && page) renderCart(page, state, catalog, policy);
+      renderCart(drawer, state, catalog, policy, { compact: true, profile });
+    if (catalog && page) renderCart(page, state, catalog, policy, { profile });
   }
   const unsubscribe = store.subscribe(update);
   const authUnsubscribe = auth.observe(
     (session) => {
-      for (const link of document.querySelectorAll('[data-auth-link]'))
+      profile = session.profile;
+      for (const link of document.querySelectorAll('[data-auth-link]')) {
         link.textContent = t(session.user ? 'authProfileLink' : 'authLoginLink');
+        link.href = session.profile ? '/account.html' : '/login.html';
+      }
       void store.syncSession(session).catch(() => update(store.snapshot()));
     },
-    () => void store.syncSession({ user: null, profile: null }),
+    () => {
+      profile = null;
+      void store.syncSession({ user: null, profile: null });
+    },
   );
+  const profileChanged = (event) => {
+    if (event.detail.uid === store.snapshot().uid) {
+      profile = event.detail.profile;
+      update(store.snapshot());
+    }
+  };
+  document.addEventListener('account-profile', profileChanged);
   document.addEventListener('click', (event) => {
     if (!event.target.closest('[data-cart-open]')) return;
     load()
-      .then(() => renderCart(drawer, store.snapshot(), catalog, policy, { compact: true }))
+      .then(() => renderCart(drawer, store.snapshot(), catalog, policy, { compact: true, profile }))
       .catch(() => {
         drawer.replaceChildren(
           el('p', {}, t('orderOffline')),
@@ -262,7 +299,7 @@ export function initCartUI({ store = cartStore, auth = authService } = {}) {
   if (page)
     load()
       .then(() => {
-        renderCart(page, store.snapshot(), catalog, policy);
+        renderCart(page, store.snapshot(), catalog, policy, { profile });
         const suggestion = document.querySelector('[data-cart-suggestion]');
         const dish = catalog.dishes.find(
           (dish) =>
@@ -288,6 +325,10 @@ export function initCartUI({ store = cartStore, auth = authService } = {}) {
     () => {
       unsubscribe();
       authUnsubscribe();
+      document.removeEventListener('account-profile', profileChanged);
+      profile = null;
+      drawer.replaceChildren();
+      page?.replaceChildren();
     },
     { once: true },
   );

@@ -17,10 +17,14 @@ const titles = {
   cart: 'cartTitle',
   checkout: 'checkoutTitle',
   tracking: 'trackingTitle',
+  account: 'accountTitle',
 };
 document.title = `${CONFIG.brandName} — ${t(titles[document.body.dataset.page] || 'homeTitle')}`;
 initCursor();
 initTransitions();
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted) location.reload();
+});
 
 const progress = document.createElement('div');
 progress.className = 'scroll-progress';
@@ -95,3 +99,7 @@ if (document.body.dataset.page === 'checkout')
   import('./checkout-page.js').then(({ initCheckout }) => initCheckout());
 if (document.body.dataset.page === 'tracking')
   import('./tracking-page.js').then(({ initTracking }) => initTracking());
+if (document.body.dataset.page === 'account')
+  import('./account-page.js').then(({ initAccountPage }) => initAccountPage());
+if (['home', 'restaurants', 'restaurant', 'cart'].includes(document.body.dataset.page))
+  import('./favorites-ui.js').then(({ initFavorites }) => initFavorites());

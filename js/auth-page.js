@@ -78,7 +78,10 @@ export function initAuthPage(service = authService) {
     sessionPanel.replaceChildren();
     sessionPanel.append(el('span', { class: 'eyebrow' }, t('authSessionEyebrow')));
     if (state.profile) {
-      if (new URL(location.href).searchParams.get('next') === 'checkout')
+      sessionPanel.append(
+        el('a', { href: '/account.html', class: 'btn btn-outline' }, t('accountOpen')),
+      );
+      if (new URL(location.href).searchParams.get('next') === 'checkout' && !state.profile.closedAt)
         sessionPanel.append(
           el('a', { href: '/checkout.html', class: 'btn btn-primary' }, t('cartCheckout')),
         );
@@ -252,9 +255,6 @@ export function initAuthPage(service = authService) {
     },
   );
   window.addEventListener('pagehide', unsubscribe, { once: true });
-  window.addEventListener('pageshow', (event) => {
-    if (event.persisted) location.reload();
-  });
 
   const query = new URLSearchParams(location.search);
   const code = query.get('oobCode');

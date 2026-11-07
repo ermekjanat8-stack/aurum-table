@@ -246,6 +246,7 @@ export function initTracking({ service = orderService, auth = authService } = {}
       alive = false;
       stop();
       authStop();
+      root.replaceChildren();
     },
     { once: true },
   );

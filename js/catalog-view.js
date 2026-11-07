@@ -14,6 +14,18 @@ export const money = (amount) =>
   }).format(amount);
 export const restaurantUrl = (id, dish) =>
   `/restaurant.html?${new URLSearchParams({ id, ...(dish ? { dish } : {}) })}`;
+function favoriteButton(type, id) {
+  return el(
+    'button',
+    {
+      type: 'button',
+      class: 'favorite-button',
+      'data-favorite-key': `${type}:${id}`,
+      'aria-pressed': 'false',
+    },
+    t('favoriteAdd'),
+  );
+}
 
 export function picture(source, alt, { eager = false, fallback = '/assets/img/plate-1.svg' } = {}) {
   const img = el('img', {
@@ -102,6 +114,7 @@ export function restaurantCard(restaurant, catalog) {
     ),
   );
   card.append(cover, body);
+  body.append(favoriteButton('restaurant', restaurant.id));
   return card;
 }
 
@@ -137,6 +150,7 @@ export function dishCard(dish, { onOpen } = {}) {
         onOpen(dish.id, trigger);
       });
   card.append(link, body);
+  body.append(favoriteButton('dish', dish.id));
   return card;
 }
 

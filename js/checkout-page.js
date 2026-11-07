@@ -3,7 +3,7 @@ import { cartStore } from './cart.js';
 import { catalogRepository } from './catalog.js';
 import { orderService } from './orders.js';
 import { calculateOrder, lineKey, localDay, validSchedule, slotMillis } from './order-model.js';
-import { errorMessage, orderSummary, cartWarnings } from './cart-ui.js';
+import { errorMessage, orderSummary, cartWarnings, appendDietaryWarnings } from './cart-ui.js';
 import { deliveryMap } from './delivery-map.js';
 import { el } from './ui.js';
 import { t } from './i18n.js';
@@ -109,6 +109,20 @@ export function initCheckout({
       }),
     );
     const address = section('checkoutAddress');
+    const addresses = session.profile.addresses || [];
+    if (addresses.length)
+      address.append(
+        choice('savedAddress', 'accountSavedAddress', [
+          ['', t('accountNewAddress')],
+          ...addresses.map((value) => [value.id, value.label]),
+        ]),
+      );
+    const map = deliveryMap(policy, {
+      onSelect: ({ lat, lng }) => {
+        form.elements.lat.value = lat;
+        form.elements.lng.value = lng;
+      },
+    });
     address.append(
       orderField('street', 'checkoutStreet', {
         required: '',
@@ -145,16 +159,7 @@ export function initCheckout({
     );
     // Поля остаются доступны с клавиатуры и при недоступных плитках карты.
     coords.open = true;
-    address.append(
-      el('p', { class: 'field-help' }, t('checkoutMapHelp')),
-      coords,
-      deliveryMap(policy, {
-        onSelect: ({ lat, lng }) => {
-          form.elements.lat.value = lat;
-          form.elements.lng.value = lng;
-        },
-      }),
-    );
+    address.append(el('p', { class: 'field-help' }, t('checkoutMapHelp')), coords, map);
     const when = section('checkoutWhen');
     when.append(
       choice('deliveryMode', 'checkoutMode', [
@@ -253,6 +258,20 @@ export function initCheckout({
     );
     form.append(fields, aside);
     root.replaceChildren(form);
+    appendDietaryWarnings(person, lines, catalog, session.profile);
+    if (addresses.length) {
+      const fillAddress = () => {
+        const value = addresses.find((item) => item.id === form.elements.savedAddress.value);
+        for (const name of ['street', 'house', 'apartment', 'entrance', 'floor', 'comment'])
+          form.elements[name].value = value?.[name] || '';
+        form.elements.lat.value = value?.coords.lat ?? '';
+        form.elements.lng.value = value?.coords.lng ?? '';
+        map.updatePoint(value?.coords || null);
+      };
+      form.elements.savedAddress.value = addresses[0].id;
+      fillAddress();
+      form.elements.savedAddress.addEventListener('change', fillAddress);
+    }
     const phone = form.elements.phone;
     phone.addEventListener('input', () => {
       let digits = phone.value.replace(/\D/g, '').slice(0, 11);
@@ -435,6 +454,7 @@ export function initCheckout({
       alive = false;
       authStop();
       cartStop();
+      root.replaceChildren();
     },
     { once: true },
   );

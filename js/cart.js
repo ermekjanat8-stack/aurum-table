@@ -131,6 +131,30 @@ export function createCartStore({
       else next.push(line);
       setItems(next, true);
     },
+    addMany(lines) {
+      const next = structuredClone(state.items);
+      for (const line of cleanLines(lines)) {
+        const index = next.findIndex((value) => lineKey(value) === lineKey(line));
+        if (index < 0) next.push(line);
+        else next[index] = { ...line, quantity: next[index].quantity + line.quantity };
+      }
+      setItems(cleanLines(next), true);
+    },
+    forget(uid) {
+      try {
+        storage()?.removeItem(key(uid));
+      } catch {
+        /* Очистка памяти выполняется и при запрете localStorage. */
+      }
+      if (state.uid === uid) {
+        generation++;
+        dirty = false;
+        merging = false;
+        guestTransfer = null;
+        state = { ...state, uid: null, items: [], selected: [], conflict: null, status: 'local' };
+        notify();
+      }
+    },
     update(id, patch) {
       setItems(state.items.map((line) => (lineKey(line) === id ? { ...line, ...patch } : line)));
     },

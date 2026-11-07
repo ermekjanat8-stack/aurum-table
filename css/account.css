@@ -1,0 +1,145 @@
+.account-layout {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 64px;
+  align-items: start;
+}
+.account-nav {
+  display: grid;
+  gap: 10px;
+  position: sticky;
+  top: 120px;
+}
+.account-nav a {
+  min-height: 44px;
+  padding: 10px 0;
+  color: var(--gold-light);
+  font-size: 14px;
+}
+.account-section {
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--line);
+  padding: 24px 0 56px;
+  scroll-margin-top: 110px;
+}
+.account-section h2 {
+  margin-top: 0;
+}
+.account-section > p {
+  margin-bottom: 24px;
+}
+.account-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+.account-form > button,
+.account-form > p,
+.account-form > .check,
+.account-form > fieldset {
+  grid-column: 1/-1;
+}
+.account-address-map {
+  grid-column: 1/-1;
+  min-width: 0;
+}
+.account-form > button {
+  justify-self: start;
+}
+.account-form fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  min-width: 0;
+}
+.account-form fieldset legend {
+  padding: 0 0 18px;
+  color: var(--gold-light);
+}
+.account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin-top: 20px;
+}
+.account-address,
+.account-order,
+.account-favorite {
+  border-top: 1px solid var(--line-soft);
+  padding: 24px 0;
+  overflow-wrap: anywhere;
+}
+.account-address h3,
+.account-order h3 {
+  font-size: 28px;
+  margin-bottom: 12px;
+}
+.account-address-form {
+  margin-top: 32px;
+}
+.account-order-list,
+.account-favorite-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.account-repeat {
+  border: 1px solid var(--line);
+  padding: 20px;
+  margin-top: 24px;
+}
+.account-repeat li {
+  margin: 12px 0;
+}
+.account-balance {
+  font: clamp(32px, 4vw, 50px) var(--font-display);
+  color: var(--gold-light);
+}
+.account-delete {
+  max-width: 720px;
+}
+.account-delete .notice {
+  overflow-wrap: anywhere;
+}
+.favorite-button {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--bg);
+  color: var(--gold-light);
+  padding: 10px 16px;
+  font-size: 13px;
+  margin-top: 16px;
+}
+.favorite-button[aria-pressed='true'] {
+  border-color: var(--gold);
+  background: var(--bg-elevated);
+}
+@media (max-width: 1000px) {
+  .account-layout {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+  .account-nav {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 24px;
+  }
+}
+@media (max-width: 600px) {
+  .account-form,
+  .account-form fieldset {
+    grid-template-columns: 1fr;
+  }
+  .account-actions {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .account-repeat {
+    padding: 16px;
+  }
+}

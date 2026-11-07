@@ -15,6 +15,39 @@ service cloud.firestore {
     function validName(name) { return name is string && name.size() >= 2 && name.size() <= 80 && !name.matches('.*[\\n\\r\\t].*'); }
     function validPhone(phone) { return phone is string && phone.matches('^\\+7[0-9]{10}$'); }
     function validLanguage(language) { return language in ['ru', 'kk', 'en']; }
+    function recentAuth() { return signedIn() && request.auth.token.auth_time is int && request.time.toMillis() - request.auth.token.auth_time * 1000 >= 0 && request.time.toMillis() - request.auth.token.auth_time * 1000 < 300000; }
+    function closingOwner(uid) { return own(uid) && recentAuth() && profile().get('closedAt', null) is timestamp; }
+    function addressEntry(value) {
+      return value is map && value.keys().hasOnly(['id','label','street','house','apartment','entrance','floor','comment','coords'])
+        && value.id is string && value.id.matches('^[a-zA-Z0-9_-]{1,80}$') && shortText(value.label,2,40)
+        && shortText(value.street,3,120) && shortText(value.house,1,20) && optionalText(value.apartment,20) && optionalText(value.entrance,10) && optionalText(value.floor,10) && optionalText(value.comment,300)
+        && value.coords is map && value.coords.keys().hasOnly(['lat','lng']) && value.coords.lat is number && value.coords.lng is number && value.coords.lat >= -90 && value.coords.lat <= 90 && value.coords.lng >= -180 && value.coords.lng <= 180;
+    }
+    function optionalText(value,maximum) { return value is string && value.size()<=maximum; }
+    function validAddresses(values) {
+      let size=values.size();
+      let ids=size==0 ? [] : size==1 ? [values[0].id] : size==2 ? [values[0].id,values[1].id] : [values[0].id,values[1].id,values[2].id];
+      return values is list && values.size() <= 3
+        && ids.toSet().size()==size
+        && (size<1 || addressEntry(values[0])) && (size<2 || addressEntry(values[1]))
+        && (size<3 || addressEntry(values[2]));
+    }
+    function favoriteAt(values,index) { return values.size()<=index || (values[index] is string && values[index].matches('^(dish|restaurant):[a-zA-Z0-9_-]{1,80}$')); }
+    function validFavorites(values) { return values is list && values.size()<=20 && values.toSet().size()==values.size() && favoriteAt(values, 0) && favoriteAt(values, 1) && favoriteAt(values, 2) && favoriteAt(values, 3) && favoriteAt(values, 4) && favoriteAt(values, 5) && favoriteAt(values, 6) && favoriteAt(values, 7) && favoriteAt(values, 8) && favoriteAt(values, 9) && favoriteAt(values, 10) && favoriteAt(values, 11) && favoriteAt(values, 12) && favoriteAt(values, 13) && favoriteAt(values, 14) && favoriteAt(values, 15) && favoriteAt(values, 16) && favoriteAt(values, 17) && favoriteAt(values, 18) && favoriteAt(values, 19); }
+    function validRestrictions(values) { return values is list && values.toSet().size()==values.size() && values.hasOnly(['allergen:gluten','allergen:nuts','allergen:peanuts','allergen:milk','allergen:eggs','allergen:fish','allergen:shellfish','allergen:soy','allergen:sesame','diet:vegan','diet:vegetarian','diet:halal','diet:glutenFree','diet:lactoseFree']); }
+    function closeOwnProfile(uid,data) {
+      return own(uid) && activeUser() && profile().role=='customer' && recentAuth()
+        && data.diff(resource.data).affectedKeys().hasOnly(['name','email','phone','addresses','favorites','dietaryRestrictions','blocked','closedAt','updatedAt'])
+        && data.name=='Удалённый пользователь' && data.email=='' && data.phone=='+70000000000' && data.addresses==[] && data.favorites==[] && data.dietaryRestrictions==[] && data.blocked==true && data.closedAt==request.time && data.updatedAt==request.time;
+    }
+    function editOwnProfile(uid,data) {
+      let keys = data.diff(resource.data).affectedKeys();
+      return own(uid) && activeUser() && data.updatedAt == request.time
+        && ((keys.hasOnly(['name','phone','lang','updatedAt']) && validName(data.name) && validPhone(data.phone) && validLanguage(data.lang))
+        || (keys.hasOnly(['addresses','updatedAt']) && validAddresses(data.addresses))
+        || (keys.hasOnly(['favorites','updatedAt']) && validFavorites(data.favorites))
+        || (keys.hasOnly(['dietaryRestrictions','updatedAt']) && validRestrictions(data.dietaryRestrictions)));
+    }
     function validNewProfile(uid, data) {
       return own(uid)
         && data.keys().hasAll(['uid', 'name', 'email', 'phone', 'role', 'bonusPoints', 'membershipTier', 'blocked', 'lang', 'addresses', 'favorites', 'dietaryRestrictions', 'createdAt', 'updatedAt', 'consent'])
@@ -138,7 +171,8 @@ service cloud.firestore {
     match /carts/{uid} {
       allow get: if own(uid) && activeUser();
       allow create, update: if own(uid) && activeUser() && request.resource.data.keys().hasOnly(['items', 'updatedAt']) && validCart(request.resource.data.items) && request.resource.data.updatedAt == request.time;
-      allow list, delete: if false;
+      allow delete: if closingOwner(uid);
+      allow list: if false;
     }
     match /promos/{code} { allow get: if resource.data.active == true; allow list, write: if false; }
     match /promoRedemptions/{id} {
@@ -155,10 +189,7 @@ service cloud.firestore {
       allow get: if own(uid) || hasRole(['admin']);
       allow list: if hasRole(['admin']) && bounded();
       allow create: if validNewProfile(uid, request.resource.data);
-      allow update: if own(uid) && activeUser()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'lang', 'updatedAt'])
-        && validName(request.resource.data.name) && validPhone(request.resource.data.phone)
-        && validLanguage(request.resource.data.lang) && request.resource.data.updatedAt == request.time;
+      allow update: if editOwnProfile(uid, request.resource.data) || closeOwnProfile(uid, request.resource.data);
       allow delete: if false;
     }
     match /restaurants/{id} {
@@ -187,25 +218,31 @@ service cloud.firestore {
     }
     match /settings/{id} { allow get: if id in ['catalogVersion', 'ordering']; allow list, write: if false; }
     match /orders/{id} {
-      allow get: if (activeUser() && !exists(/databases/$(database)/documents/orders/$(id))) || ownRecord(resource.data) || staffRecord(resource.data) || (hasRole(['courier']) && resource.data.courierId == request.auth.uid);
-      allow list: if bounded() && (ownRecord(resource.data) || staffRecord(resource.data) || (hasRole(['courier']) && resource.data.courierId == request.auth.uid));
+      allow get: if (activeUser() && !exists(/databases/$(database)/documents/orders/$(id))) || ownRecord(resource.data) || staffRecord(resource.data) || (hasRole(['courier']) && resource.data.courierId == request.auth.uid) || closingOwner(resource.data.userId);
+      allow list: if bounded() && (ownRecord(resource.data) || staffRecord(resource.data) || (hasRole(['courier']) && resource.data.courierId == request.auth.uid) || closingOwner(resource.data.userId));
       allow create: if validOrder(request.resource.data, id);
       allow update, delete: if false;
       match /details/{key} {
         function orderData() { return get(/databases/$(database)/documents/orders/$(id)).data; }
-        allow get: if key == 'private' && (ownRecord(orderData()) || staffRecord(orderData()) || (hasRole(['courier']) && orderData().courierId == request.auth.uid));
+        allow get: if key == 'private' && (ownRecord(orderData()) || staffRecord(orderData()) || (hasRole(['courier']) && orderData().courierId == request.auth.uid) || closingOwner(orderData().userId));
         allow create: if key == 'private' && validOrderDetails(request.resource.data, id);
-        allow list, update, delete: if false;
+        allow update: if key=='private' && closingOwner(orderData().userId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','phone','address','greetingCard','itemNotes'])
+          && request.resource.data.name=='Удалённый пользователь' && request.resource.data.phone=='+70000000000' && request.resource.data.greetingCard==''
+          && request.resource.data.address=={'street':'Удалено','house':'—','apartment':'','entrance':'','floor':'','comment':'','coords':{'lat':0,'lng':0}}
+          && request.resource.data.itemNotes==(resource.data.itemNotes.size()==1 ? [''] : ['','']);
+        allow list, delete: if false;
       }
       match /messages/{messageId} {
         function order() { return get(/databases/$(database)/documents/orders/$(id)).data; }
-        function participant() { return ownRecord(order()) || hasRole(['admin', 'operator']); }
+        function participant() { return ownRecord(order()) || hasRole(['admin', 'operator']) || closingOwner(order().userId); }
         allow get: if participant();
         allow list: if participant() && bounded();
-        allow create: if participant() && request.resource.data.keys().hasOnly(['userId', 'senderType', 'text', 'createdAt'])
+        allow create: if activeUser() && participant() && request.resource.data.keys().hasOnly(['userId', 'senderType', 'text', 'createdAt'])
           && request.resource.data.userId == request.auth.uid && shortText(request.resource.data.text, 1, 1000)
           && request.resource.data.senderType == (order().userId == request.auth.uid ? 'customer' : 'staff') && request.resource.data.createdAt == request.time;
-        allow update, delete: if false;
+        allow delete: if closingOwner(order().userId);
+        allow update: if false;
       }
     }
     match /{collectionName}/{id} {
