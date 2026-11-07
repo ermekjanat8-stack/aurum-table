@@ -188,7 +188,7 @@ test('Заказы читают владелец и назначенный пе�
   await assertSucceeds(getDoc(document(signed('operator'), 'orders/bob-order')));
 });
 
-test('Изменение цены блюда, суммы заказа, статуса оплаты и создание заказа до этапа 4 запрещены', async () => {
+test('Изменение цены блюда, суммы заказа, статуса оплаты и создание неполного заказа запрещены', async () => {
   const db = signed('alice');
   await assertFails(updateDoc(document(db, 'dishes/public-dish'), { price: 1 }));
   await assertFails(updateDoc(document(db, 'orders/alice-order'), { total: 1 }));

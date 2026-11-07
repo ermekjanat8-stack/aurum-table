@@ -78,6 +78,10 @@ export function initAuthPage(service = authService) {
     sessionPanel.replaceChildren();
     sessionPanel.append(el('span', { class: 'eyebrow' }, t('authSessionEyebrow')));
     if (state.profile) {
+      if (new URL(location.href).searchParams.get('next') === 'checkout')
+        sessionPanel.append(
+          el('a', { href: '/checkout.html', class: 'btn btn-primary' }, t('cartCheckout')),
+        );
       sessionPanel.append(
         el('h2', {}, t('authWelcome', { name: state.profile.name })),
         el('p', { class: 'muted' }, state.user.email || ''),

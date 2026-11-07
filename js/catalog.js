@@ -15,6 +15,11 @@ export const ALLERGENS = [
 ];
 export const SECTIONS = ['appetizers', 'mains', 'desserts', 'tasting'];
 export const CUISINES = ['european', 'japanese', 'plant'];
+export const isDishAvailable = (dish) =>
+  dish.available &&
+  Number.isInteger(dish.dailyLimit) &&
+  Number.isInteger(dish.soldToday) &&
+  dish.soldToday < dish.dailyLimit;
 export const messageKey = (prefix, code) => `${prefix}${code[0].toUpperCase()}${code.slice(1)}`;
 export const normalizeSearch = (value) =>
   String(value)
@@ -40,7 +45,7 @@ export function filterCatalog(catalog, filters = {}) {
   const dietary = filters.diet || '';
   const matchingDishes = catalog.dishes.filter(
     (dish) =>
-      dish.available &&
+      isDishAvailable(dish) &&
       (!dietary || dish.dietary?.includes(dietary)) &&
       !excluded.some((allergen) => dish.allergens?.includes(allergen)),
   );
@@ -96,7 +101,8 @@ export function searchSuggestions(catalog, value) {
     ...catalog.dishes
       .filter(
         (dish) =>
-          dish.available && textMatches(`${dish.name} ${dish.ingredients?.join(' ') || ''}`, query),
+          isDishAvailable(dish) &&
+          textMatches(`${dish.name} ${dish.ingredients?.join(' ') || ''}`, query),
       )
       .map(({ id, name, restaurantId }) => ({ id, name, restaurantId, type: 'dish' })),
   ].slice(0, 7);

@@ -1,4 +1,5 @@
 import { demoContent, demoDishText, catalogMessages } from '../js/i18n/catalog-ru.js';
+import { DEFAULT_ORDERING } from '../js/order-model.js';
 
 export const CATALOG_VERSION = 'stage-3-v1';
 const definitions = [
@@ -403,5 +404,18 @@ export function seedDocuments() {
       items.map(({ id, ...data }) => ({ path: `${collection}/${id}`, data })),
     ),
     { path: 'settings/catalogVersion', data: { version: CATALOG_VERSION } },
+    { path: 'settings/ordering', data: DEFAULT_ORDERING },
+    {
+      path: 'promos/FIRST10',
+      data: {
+        active: true,
+        percent: 10,
+        maxDiscount: 10000,
+        minSubtotal: 20000,
+        limitPerUser: 1,
+        startsAt: new Date('2026-01-01T00:00:00Z'),
+        expiresAt: new Date('2028-01-01T00:00:00Z'),
+      },
+    },
   ];
 }

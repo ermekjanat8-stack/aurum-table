@@ -1,7 +1,9 @@
 import { catalogMessages } from './catalog-ru.js';
+import orderMessages from './orders-ru.js';
 
 export default Object.freeze({
   ...catalogMessages,
+  ...orderMessages,
   skipToContent: 'Перейти к содержимому',
   foundationTitle: 'Фундамент проекта',
   foundationStage: 'Этап 0',

@@ -8,3 +8,4 @@ ZERO_COST_PATCH.md
 *-debug.log
 *-debug.*.log
 firestore.rules
+assets/vendor/

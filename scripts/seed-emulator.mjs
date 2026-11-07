@@ -11,6 +11,7 @@ export function assertSeedTarget(projectId, host) {
 }
 
 function encode(value) {
+  if (value instanceof Date) return { timestampValue: value.toISOString() };
   if (value === null) return { nullValue: null };
   if (typeof value === 'boolean') return { booleanValue: value };
   if (typeof value === 'number')
@@ -33,15 +34,32 @@ export async function seedEmulator({
   const root = `http://${host}/v1/projects/${projectId}/databases/(default)/documents`;
   // Специальный токен owner принимает только локальный эмулятор; облачные адреса запрещены выше.
   const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer owner' };
+  let catalogExists = false;
   if (!overwrite) {
     const existing = await fetch(`${root}/settings/catalogVersion`, {
       headers,
       signal: AbortSignal.timeout(10000),
     });
-    if (existing.ok) return { skipped: true, count: 0 };
-    if (existing.status !== 404) throw new Error(`Seed version check failed: ${existing.status}`);
+    catalogExists = existing.ok;
+    if (!existing.ok && existing.status !== 404)
+      throw new Error(`Seed version check failed: ${existing.status}`);
   }
-  const documents = seedDocuments();
+  let documents = seedDocuments();
+  if (catalogExists) {
+    const additions = [];
+    for (const item of documents.filter((item) =>
+      ['settings/ordering', 'promos/FIRST10'].includes(item.path),
+    )) {
+      const current = await fetch(`${root}/${item.path}`, {
+        headers,
+        signal: AbortSignal.timeout(10000),
+      });
+      if (current.status === 404) additions.push(item);
+      else if (!current.ok) throw new Error(`Seed migration failed: ${current.status}`);
+    }
+    documents = additions;
+  }
+  if (!documents.length) return { skipped: true, count: 0 };
   if (documents.length > CONFIG.catalog.seedDocumentLimit)
     throw new Error('Seed document budget exceeded');
   const response = await fetch(`${root}:commit`, {

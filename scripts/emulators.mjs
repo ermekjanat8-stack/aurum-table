@@ -6,7 +6,7 @@ import { CONFIG } from '../js/config.js';
 
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 const mode = process.argv[2];
-if (!['hosting', 'all', 'test', 'hosting-test'].includes(mode)) {
+if (!['hosting', 'all', 'test', 'hosting-test', 'orders-test'].includes(mode)) {
   throw new Error('Use emulator mode: hosting, all, or test');
 }
 
@@ -34,9 +34,11 @@ if (process.platform === 'win32' && existsSync(javaRoot)) {
   }
 }
 
-const testing = mode === 'test' || mode === 'hosting-test';
+const testing = ['test', 'hosting-test', 'orders-test'].includes(mode);
 const command = testing || mode === 'all' ? 'emulators:exec' : 'emulators:start';
-const services = mode === 'all' || mode === 'test' ? 'auth,firestore,hosting' : 'hosting';
+const services = ['all', 'test', 'orders-test'].includes(mode)
+  ? 'auth,firestore,hosting'
+  : 'hosting';
 const args = [
   resolve(projectRoot, 'node_modules/firebase-tools/lib/bin/firebase.js'),
   command,
@@ -65,9 +67,11 @@ if (testing) {
 }
 if (testing)
   args.push(
-    mode === 'test'
-      ? 'node --test --test-concurrency=1 tests/*.test.mjs'
-      : 'node --test tests/hosting.test.mjs',
+    mode === 'orders-test'
+      ? 'node --test tests/orders.test.mjs'
+      : mode === 'test'
+        ? 'node --test --test-concurrency=1 tests/*.test.mjs'
+        : 'node --test tests/hosting.test.mjs',
   );
 if (mode === 'all') args.push('node scripts/seed-emulator.mjs --serve');
 

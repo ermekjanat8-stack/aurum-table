@@ -27,6 +27,130 @@ service cloud.firestore {
         && data.consent is map && data.consent.keys().hasAll(['version', 'acceptedAt']) && data.consent.keys().hasOnly(['version', 'acceptedAt'])
         && data.consent.version == '2026-11-06' && data.consent.acceptedAt == request.time;
     }
+    function shortText(value, minimum, maximum) { return value is string && value.size() >= minimum && value.size() <= maximum; }
+    function cartLine(line) {
+      return line is map && line.keys().hasOnly(['dishId', 'optionIndex', 'quantity', 'note'])
+        && shortText(line.dishId, 1, 80) && line.dishId.matches('^[a-zA-Z0-9_-]+$')
+        && line.optionIndex is int && line.optionIndex >= -1 && line.optionIndex <= 9
+        && line.quantity is int && line.quantity >= 1 && line.quantity <= 10 && shortText(line.note, 0, 200);
+    }
+    function validCart(items) {
+      return items is list && items.size() <= 8
+        && (items.size() < 1 || cartLine(items[0])) && (items.size() < 2 || cartLine(items[1]))
+        && (items.size() < 3 || cartLine(items[2])) && (items.size() < 4 || cartLine(items[3]))
+        && (items.size() < 5 || cartLine(items[4])) && (items.size() < 6 || cartLine(items[5]))
+        && (items.size() < 7 || cartLine(items[6])) && (items.size() < 8 || cartLine(items[7]));
+    }
+    function itemSum(items) {
+      let size = items.size();
+      return items[0].unitPrice * items[0].quantity + (size > 1 ? items[1].unitPrice * items[1].quantity : 0);
+    }
+    function firstGroupSum(items, restaurantId) {
+      let size = items.size();
+      return (items[0].restaurantId == restaurantId ? items[0].unitPrice * items[0].quantity : 0)
+        + (size > 1 && items[1].restaurantId == restaurantId ? items[1].unitPrice * items[1].quantity : 0);
+    }
+    // Финансовая строка не содержит дублируемых сумм и текстов: это сокращает бюджет выражений.
+    function orderLine(line, restaurantIds, ageConfirmed, alcoholEnabled) {
+      let dish = get(/databases/$(database)/documents/dishes/$(line.dishId)).data;
+      let optionPrice = line.optionIndex == -1 ? 0 : dish.options[line.optionIndex].price;
+      return line.keys().hasOnly(['dishId', 'optionIndex', 'quantity', 'restaurantId', 'unitPrice'])
+        && line.dishId.matches('^[a-zA-Z0-9_-]{1,80}$')
+        && line.optionIndex is int && line.optionIndex >= -1 && line.optionIndex <= 9
+        && (line.optionIndex == -1 || line.optionIndex < dish.options.size())
+        && line.quantity is int && line.quantity >= 1 && line.quantity <= 10
+        && line.restaurantId == dish.restaurantId && line.restaurantId in restaurantIds
+        && dish.available == true && line.quantity <= dish.dailyLimit - dish.soldToday
+        && line.unitPrice is int && line.unitPrice == dish.price + optionPrice
+        && (!dish.get('alcohol', false) || (ageConfirmed == true && alcoholEnabled == true));
+    }
+    function orderGroup(group, subtotal) {
+      let restaurant = get(/databases/$(database)/documents/restaurants/$(group.restaurantId)).data;
+      return restaurant.active == true && subtotal >= restaurant.minOrder && group.subtotal is int
+        && group == {'restaurantId': group.restaurantId, 'name': restaurant.name, 'subtotal': subtotal, 'deliveryFee': restaurant.deliveryFee, 'deliveryMinutes': restaurant.deliveryMinutes, 'status': 'new'};
+    }
+    function validAddress(address, zone) {
+      return address is map && address.keys().hasOnly(['street', 'house', 'apartment', 'entrance', 'floor', 'comment', 'coords'])
+        && shortText(address.street, 3, 120) && shortText(address.house, 1, 20) && shortText(address.apartment, 0, 20)
+        && shortText(address.entrance, 0, 10) && shortText(address.floor, 0, 10) && shortText(address.comment, 0, 300)
+        && address.coords is map && address.coords.keys().hasOnly(['lat', 'lng'])
+        && address.coords.lat is number && address.coords.lng is number
+        && address.coords.lat >= zone.south && address.coords.lat <= zone.north && address.coords.lng >= zone.west && address.coords.lng <= zone.east;
+    }
+    function validDelivery(data, policy) {
+      let minute = int(((data.deliveryAt.toMillis() + policy.utcOffsetMinutes * 60000) % 86400000) / 60000);
+      return data.deliveryAt is timestamp && minute >= policy.openMinute && minute + 60 <= policy.closeMinute
+        && ((data.deliveryMode == 'asap' && data.deliveryAt == request.time) || (data.deliveryMode == 'slot'
+          && data.deliveryAt >= request.time + duration.value(60, 'm') && data.deliveryAt <= request.time + duration.value(14, 'd') && minute % 60 == 0));
+    }
+    function validPromo(data, orderId) {
+      let promo = get(/databases/$(database)/documents/promos/$(data.promoCode)).data;
+      let redemption = getAfter(/databases/$(database)/documents/promoRedemptions/$(request.auth.uid + '_' + data.promoCode)).data;
+      return promo.active == true && promo.startsAt <= request.time && promo.expiresAt > request.time && promo.limitPerUser == 1
+        && promo.percent is int && promo.percent >= 1 && promo.percent <= 50 && promo.maxDiscount is int && promo.maxDiscount >= 0 && data.subtotal >= promo.minSubtotal
+        && data.discount == (int(data.subtotal * promo.percent / 100) < promo.maxDiscount ? int(data.subtotal * promo.percent / 100) : promo.maxDiscount)
+        && redemption.orderId == orderId;
+    }
+    function validOrder(data, orderId) {
+      let details = getAfter(/databases/$(database)/documents/orders/$(orderId)/details/private).data;
+      let user = profile();
+      let items = data.items;
+      let size = items.size();
+      let groups = data.groups;
+      let groupSize = groups.size();
+      let firstSubtotal = firstGroupSum(items, data.restaurantIds[0]);
+      return signedIn() && user.blocked == false && orderId.matches('^[a-f0-9-]{36}$')
+        && data.keys().hasOnly(['userId', 'items', 'groups', 'restaurantIds', 'restaurantId', 'subtotal', 'deliveryFee', 'discount', 'promoCode', 'total', 'extras', 'tip', 'etaMinutes', 'bonusUsed', 'giftCardUsed', 'paymentStatus', 'status', 'courierId', 'courierCoords', 'createdAt', 'requestFingerprint'])
+        && data.userId == request.auth.uid && data.status == 'new' && data.paymentStatus == 'unpaid' && data.courierId == null && data.courierCoords == null
+        && details.createdAt == request.time
+        && data.extras == details.extras && data.tip == details.tip && data.bonusUsed == 0 && data.giftCardUsed == 0
+        && data.createdAt == request.time && data.requestFingerprint.matches('^[a-f0-9]{64}$')
+        && items is list && size >= 1 && size <= 2
+        && orderLine(items[0], data.restaurantIds, details.ageConfirmed, details.alcoholAllowed)
+        && (size < 2 || (orderLine(items[1], data.restaurantIds, details.ageConfirmed, details.alcoholAllowed) && items[0].dishId != items[1].dishId))
+        && data.subtotal == itemSum(items)
+        && data.restaurantIds is list && data.restaurantIds.size() >= 1 && data.restaurantIds.size() <= 2
+        && groups is list && groupSize == data.restaurantIds.size()
+        && groups[0].restaurantId == data.restaurantIds[0] && orderGroup(groups[0], firstSubtotal)
+        && (groupSize == 1 || (data.restaurantIds[0] != data.restaurantIds[1] && groups[1].restaurantId == data.restaurantIds[1] && orderGroup(groups[1], data.subtotal - firstSubtotal)))
+        && data.restaurantId == (groupSize == 1 ? data.restaurantIds[0] : '')
+        && data.deliveryFee == groups[0].deliveryFee + (groupSize == 2 ? groups[1].deliveryFee : 0)
+        && data.etaMinutes == (groupSize == 1 || groups[0].deliveryMinutes >= groups[1].deliveryMinutes ? groups[0].deliveryMinutes : groups[1].deliveryMinutes)
+        && data.discount is int && data.discount >= 0 && data.promoCode is string
+        && ((data.promoCode == '' && data.discount == 0) || (data.promoCode.matches('^[A-Z0-9]{3,20}$') && validPromo(data, orderId)))
+        && data.total is int && data.total == data.subtotal + data.deliveryFee - data.discount + data.extras + data.tip;
+    }
+    function validOrderDetails(data, orderId) {
+      let policy = get(/databases/$(database)/documents/settings/ordering).data;
+      let order = getAfter(/databases/$(database)/documents/orders/$(orderId)).data;
+      return signedIn() && profile().blocked == false && data.userId == request.auth.uid && order.userId == request.auth.uid && order.createdAt == request.time
+        && data.keys().hasOnly(['userId', 'name', 'phone', 'address', 'deliveryMode', 'deliveryAt', 'occasion', 'greetingCard', 'candle', 'ageConfirmed', 'bonusRequested', 'paymentMethod', 'extras', 'tip', 'alcoholAllowed', 'createdAt', 'itemNames', 'itemNotes'])
+        && data.createdAt == request.time && validName(data.name) && validPhone(data.phone) && validAddress(data.address, policy.zone) && validDelivery(data, policy)
+        && data.occasion in ['none', 'birthday', 'anniversary', 'business', 'proposal'] && shortText(data.greetingCard, 0, 300)
+        && data.candle is bool && data.ageConfirmed is bool && data.extras == (data.candle ? policy.candlePrice : 0)
+        && data.tip is int && data.tip >= 0 && data.tip <= 50000 && data.alcoholAllowed == policy.alcoholEnabled
+        && data.bonusRequested is int && data.bonusRequested >= 0 && data.bonusRequested <= profile().bonusPoints && data.paymentMethod in policy.paymentMethods
+        && data.itemNames is list && data.itemNotes is list && data.itemNames.size() == order.items.size() && data.itemNotes.size() == order.items.size()
+        && validLineDetails(order.items[0].dishId, data.itemNames[0], data.itemNotes[0])
+        && (order.items.size() < 2 || validLineDetails(order.items[1].dishId, data.itemNames[1], data.itemNotes[1]));
+    }
+    function validLineDetails(dishId, name, note) { return name == get(/databases/$(database)/documents/dishes/$(dishId)).data.name && note is string && note.size() <= 200; }
+    match /carts/{uid} {
+      allow get: if own(uid) && activeUser();
+      allow create, update: if own(uid) && activeUser() && request.resource.data.keys().hasOnly(['items', 'updatedAt']) && validCart(request.resource.data.items) && request.resource.data.updatedAt == request.time;
+      allow list, delete: if false;
+    }
+    match /promos/{code} { allow get: if resource.data.active == true; allow list, write: if false; }
+    match /promoRedemptions/{id} {
+      allow get: if activeUser() && (!exists(/databases/$(database)/documents/promoRedemptions/$(id)) || resource.data.userId == request.auth.uid);
+      allow create: if activeUser() && id == request.auth.uid + '_' + request.resource.data.promoCode
+        && request.resource.data.keys().hasOnly(['userId', 'promoCode', 'orderId', 'createdAt'])
+        && request.resource.data.userId == request.auth.uid && request.resource.data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/orders/$(request.resource.data.orderId)).data.userId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/orders/$(request.resource.data.orderId)).data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/orders/$(request.resource.data.orderId)).data.promoCode == request.resource.data.promoCode;
+      allow list, update, delete: if false;
+    }
     match /users/{uid} {
       allow get: if own(uid) || hasRole(['admin']);
       allow list: if hasRole(['admin']) && bounded();
@@ -61,12 +185,28 @@ service cloud.firestore {
       allow list: if bounded() && (resource.data.approved == true || ownRecord(resource.data) || hasRole(['admin']));
       allow write: if false;
     }
-    match /settings/catalogVersion { allow get: if true; allow list, write: if false; }
+    match /settings/{id} { allow get: if id in ['catalogVersion', 'ordering']; allow list, write: if false; }
     match /orders/{id} {
-      allow get: if ownRecord(resource.data) || staffRecord(resource.data) || (hasRole(['courier']) && resource.data.courierId == request.auth.uid);
+      allow get: if (activeUser() && !exists(/databases/$(database)/documents/orders/$(id))) || ownRecord(resource.data) || staffRecord(resource.data) || (hasRole(['courier']) && resource.data.courierId == request.auth.uid);
       allow list: if bounded() && (ownRecord(resource.data) || staffRecord(resource.data) || (hasRole(['courier']) && resource.data.courierId == request.auth.uid));
-      // Запись открывается только вместе с проверкой сумм на этапе 4.
-      allow write: if false;
+      allow create: if validOrder(request.resource.data, id);
+      allow update, delete: if false;
+      match /details/{key} {
+        function orderData() { return get(/databases/$(database)/documents/orders/$(id)).data; }
+        allow get: if key == 'private' && (ownRecord(orderData()) || staffRecord(orderData()) || (hasRole(['courier']) && orderData().courierId == request.auth.uid));
+        allow create: if key == 'private' && validOrderDetails(request.resource.data, id);
+        allow list, update, delete: if false;
+      }
+      match /messages/{messageId} {
+        function order() { return get(/databases/$(database)/documents/orders/$(id)).data; }
+        function participant() { return ownRecord(order()) || hasRole(['admin', 'operator']); }
+        allow get: if participant();
+        allow list: if participant() && bounded();
+        allow create: if participant() && request.resource.data.keys().hasOnly(['userId', 'senderType', 'text', 'createdAt'])
+          && request.resource.data.userId == request.auth.uid && shortText(request.resource.data.text, 1, 1000)
+          && request.resource.data.senderType == (order().userId == request.auth.uid ? 'customer' : 'staff') && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
     }
     match /{collectionName}/{id} {
       allow get: if collectionName in ['reservations', 'chefHomeRequests'] && (ownRecord(resource.data) || staffRecord(resource.data));

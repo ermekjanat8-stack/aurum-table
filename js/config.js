@@ -14,7 +14,12 @@ export const CONFIG = Object.freeze({
     maxDocuments: 400,
     seedDocumentLimit: 400,
   }),
-  orders: Object.freeze({ maxDistinctItems: 8 }),
+  orders: Object.freeze({
+    maxDistinctItems: 2,
+    maxRestaurants: 2,
+    maxQuantity: 10,
+    maxCartLines: 8,
+  }),
   payments: Object.freeze({ provider: 'manual', mockEnabled: false }),
   cloudinary: Object.freeze({ cloudName: '', unsignedUploadPreset: '' }),
   media: Object.freeze({ imageMaxWidth: 1600, imageTargetBytes: 300 * 1024, musicUrl: null }),

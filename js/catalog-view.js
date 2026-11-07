@@ -1,9 +1,10 @@
 import { CONFIG } from './config.js';
 import { t } from './i18n.js';
 import { el } from './ui.js';
-import { messageKey, currentSeason } from './catalog.js';
+import { messageKey, currentSeason, isDishAvailable } from './catalog.js';
 import { localMediaUrl, attachVideoCover } from './catalog-media.js';
 import { openModal, closeModal } from './modal.js';
+import { cartStore } from './cart.js';
 
 export const money = (amount) =>
   new Intl.NumberFormat(CONFIG.locale, {
@@ -65,7 +66,7 @@ export function restaurantCard(restaurant, catalog) {
   );
   const foot = el('div', { class: 'catalog-card-foot' });
   const prices = catalog.dishes
-    .filter((dish) => dish.restaurantId === restaurant.id && dish.available)
+    .filter((dish) => dish.restaurantId === restaurant.id && isDishAvailable(dish))
     .map((dish) => dish.price);
   foot.append(
     el('span', {}, t('catalogDeliveryTime', { count: restaurant.deliveryMinutes })),
@@ -117,7 +118,7 @@ export function dishCard(dish, { onOpen } = {}) {
   if (dish.isSignature) badges.append(el('span', { class: 'badge' }, t('dishSignature')));
   if (dish.seasons?.includes(currentSeason()))
     badges.append(el('span', { class: 'badge' }, t('dishSeasonal')));
-  if (!dish.available) badges.append(el('span', { class: 'badge' }, t('dishUnavailable')));
+  if (!isDishAvailable(dish)) badges.append(el('span', { class: 'badge' }, t('dishUnavailable')));
   const heading = el('h3');
   const name = el('a', { href: link.href }, dish.name);
   heading.append(name);
@@ -211,11 +212,25 @@ export function createDishDialog(catalog) {
     if (dish.options?.length) {
       const options = el('fieldset', { class: 'dish-options' });
       options.append(el('legend', {}, t('dishOptions')));
-      for (const option of dish.options) {
+      const none = el('label', { class: 'check' });
+      const noOption = el('input', {
+        type: 'radio',
+        name: 'dish-option',
+        value: '-1',
+        'data-price': '0',
+      });
+      noOption.checked = true;
+      none.append(noOption, el('span', {}, t('dishNoExtras')));
+      options.append(none);
+      noOption.addEventListener('change', () => {
+        price.textContent = money(dish.price);
+      });
+      for (const [optionIndex, option] of dish.options.entries()) {
         const label = el('label', { class: 'check' });
         const input = el('input', {
-          type: 'checkbox',
-          value: option.id,
+          type: 'radio',
+          name: 'dish-option',
+          value: optionIndex,
           'data-price': option.price,
         });
         label.append(
@@ -258,7 +273,45 @@ export function createDishDialog(catalog) {
       body.append(courses);
     }
     body.append(el('p', { class: 'catalog-meta' }, t('dishPortionPrice')), price);
-    if (!dish.available) body.append(el('p', {}, t('dishUnavailable')));
+    if (!isDishAvailable(dish)) body.append(el('p', {}, t('dishUnavailable')));
+    else {
+      const controls = el('div', { class: 'dish-cart-controls' });
+      const quantityLabel = el('label', {}, t('cartQuantity'));
+      const quantity = el('input', {
+        type: 'number',
+        min: '1',
+        max: '10',
+        value: '1',
+        'aria-label': t('cartQuantity'),
+      });
+      quantityLabel.append(quantity);
+      const noteLabel = el('label', {}, t('cartNote'));
+      const note = el('textarea', { maxlength: '200', rows: '2', 'aria-label': t('cartNote') });
+      noteLabel.append(note);
+      const add = el('button', { class: 'btn btn-primary', type: 'button' }, t('cartAdd'));
+      const feedback = el('p', { role: 'status', class: 'field-help' });
+      add.addEventListener('click', () => {
+        try {
+          cartStore.add({
+            dishId: dish.id,
+            optionIndex: Number(body.querySelector('[name="dish-option"]:checked')?.value ?? -1),
+            quantity: Number(quantity.value),
+            note: note.value.trim(),
+          });
+          feedback.textContent = t('cartAdded');
+        } catch (error) {
+          feedback.textContent = t(
+            error.code === 'order/cart-full'
+              ? 'cartFull'
+              : error.code === 'order/syncing'
+                ? 'cartSyncing'
+                : 'orderValidation',
+          );
+        }
+      });
+      controls.append(quantityLabel, noteLabel, add, feedback);
+      body.append(controls);
+    }
     content.replaceChildren(picture(dish.image, t('catalogDishImage'), { eager: true }), body);
     if (push && new URL(location.href).searchParams.get('dish') !== id) {
       const url = new URL(location.href);

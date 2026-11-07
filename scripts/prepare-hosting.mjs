@@ -54,7 +54,9 @@ async function copyPublicDirectory(source, target) {
     } else if (
       entry.isFile() &&
       (extensions.has(extname(entry.name).toLowerCase()) ||
-        (source === join(projectRoot, 'assets', 'fonts') && entry.name.endsWith('-LICENSE.txt')))
+        (source === join(projectRoot, 'assets', 'fonts') && entry.name.endsWith('-LICENSE.txt')) ||
+        (source === join(projectRoot, 'assets', 'vendor', 'leaflet') &&
+          entry.name === 'LICENSE.txt'))
     ) {
       await mkdir(dirname(to), { recursive: true });
       await copyFile(from, to);

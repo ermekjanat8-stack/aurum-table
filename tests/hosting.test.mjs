@@ -78,6 +78,9 @@ test('Локальные ссылки HTML, CSS и ES-модулей не вед
     '/reset-password.html',
     '/restaurants.html',
     '/restaurant.html',
+    '/cart.html',
+    '/checkout.html',
+    '/order-tracking.html',
   ];
   const checked = new Set();
   while (pending.length) {
@@ -113,6 +116,9 @@ test('Тексты, подписи контролов и alt в HTML имеют 
     '/reset-password.html',
     '/restaurants.html',
     '/restaurant.html',
+    '/cart.html',
+    '/checkout.html',
+    '/order-tracking.html',
   ]) {
     const source = await (await fetch(`${origin}${path}`)).text();
     for (const [, key] of source.matchAll(/data-i18n(?:-label|-alt)?="([^"]+)"/g)) {

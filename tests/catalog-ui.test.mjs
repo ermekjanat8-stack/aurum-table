@@ -122,7 +122,7 @@ test('Deep link открывает блюдо, безопасно выводит
     assert.equal(document.querySelector('#dish-title').textContent, unsafeDish.name);
     assert.equal(document.querySelector('#dish-title img'), null);
     const before = document.querySelector('.dish-total').textContent;
-    const option = dialog.querySelector('input[type="checkbox"]');
+    const option = dialog.querySelector('input[data-price="2000"]');
     option.checked = true;
     option.dispatchEvent(new context.dom.window.Event('change'));
     assert.notEqual(document.querySelector('.dish-total').textContent, before);

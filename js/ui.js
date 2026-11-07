@@ -44,6 +44,18 @@ function renderChrome() {
         t('authLoginLink'),
       ),
     );
+    const cart = el('button', {
+      class: 'cart-header-button',
+      type: 'button',
+      'data-cart-open': '',
+      'data-open-dialog': 'cart-drawer',
+      'aria-label': t('cartOpen'),
+    });
+    cart.append(
+      el('span', { 'aria-hidden': 'true' }, '◇'),
+      el('span', { 'data-cart-count': '', 'aria-hidden': 'true' }, '0'),
+    );
+    actions.append(cart);
     const menu = el(
       'button',
       {
@@ -103,6 +115,27 @@ function renderChrome() {
     'aria-relevant': 'additions',
   });
   document.body.append(toasts);
+  const drawer = el('dialog', {
+    id: 'cart-drawer',
+    class: 'cart-drawer',
+    'aria-labelledby': 'cart-drawer-title',
+  });
+  const close = el(
+    'button',
+    {
+      class: 'btn btn-icon dialog-close',
+      type: 'button',
+      'data-close-dialog': '',
+      'aria-label': t('cartClose'),
+    },
+    '×',
+  );
+  drawer.append(
+    close,
+    el('h2', { id: 'cart-drawer-title' }, t('cartTitle')),
+    el('div', { 'data-cart-content': '' }),
+  );
+  document.body.append(drawer);
 }
 
 class MichelinStars extends HTMLElement {

@@ -14,6 +14,9 @@ const titles = {
   reset: 'authResetTitle',
   restaurants: 'restaurantsTitle',
   restaurant: 'restaurantTitle',
+  cart: 'cartTitle',
+  checkout: 'checkoutTitle',
+  tracking: 'trackingTitle',
 };
 document.title = `${CONFIG.brandName} — ${t(titles[document.body.dataset.page] || 'homeTitle')}`;
 initCursor();
@@ -83,3 +86,12 @@ if (['login', 'register', 'reset'].includes(document.body.dataset.page))
 if (['home', 'restaurants', 'restaurant'].includes(document.body.dataset.page))
   import('./catalog-page.js').then(({ initCatalogPage }) => initCatalogPage());
 import('./three-bg.js').then(({ initAtmosphere }) => initAtmosphere());
+const orderStyles = document.createElement('link');
+orderStyles.rel = 'stylesheet';
+orderStyles.href = '/css/orders.css';
+document.head.append(orderStyles);
+import('./cart-ui.js').then(({ initCartUI }) => initCartUI());
+if (document.body.dataset.page === 'checkout')
+  import('./checkout-page.js').then(({ initCheckout }) => initCheckout());
+if (document.body.dataset.page === 'tracking')
+  import('./tracking-page.js').then(({ initTracking }) => initTracking());
