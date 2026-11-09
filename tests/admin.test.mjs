@@ -11,6 +11,7 @@ import {
   getDocs,
   query,
   where,
+  limit,
   serverTimestamp,
 } from 'firebase/firestore';
 import { newClient, projectId, firestoreHost } from './emulator-helpers.mjs';
@@ -145,6 +146,16 @@ test('Роли защищают чужие рестораны, customer-проф
   assert.ok(rows.items.every((item) => item.restaurantId === 'aurum-noir'));
   await assert.rejects(operatorService.list({ collection: 'users' }), { code: 'admin/forbidden' });
   await assertFails(getDocs(query(collection(admin.db, 'orders'), where('status', '==', 'new'))));
+});
+test('JSON-экспорт ограничен администратором, обслуживание использует ограниченные выборки', async () => {
+  const backup = await adminService.exportDatabase();
+  assert.equal(backup.truncated, false);
+  assert.ok(backup.collections.orders.some((item) => item.id === singleId));
+  await assert.rejects(operatorService.exportDatabase(), { code: 'admin/forbidden' });
+  const result = await operatorService.runMaintenance();
+  assert.equal(result.cancelled, 0);
+  assert.equal(result.markedNoShow, 0);
+  assert.ok(result.checked <= 100);
 });
 
 test('Журнал принимает публикации только через аудит администратора и скрывает черновики от посетителей', async () => {
@@ -306,6 +317,30 @@ test('Назначение, ручная оплата, геометка и до�
     { code: 'admin/unpaid' },
   );
   await operatorService.confirmPayment({ id: doubleId, amount: 69500 });
+  const refundId = await order();
+  const receiptId = randomUUID();
+  await assert.rejects(operatorService.refundPayment({ id: refundId, amount: 1, reason: 'x' }));
+  await operatorService.confirmPayment({ id: refundId, amount: 44500 });
+  let entries = await getDocs(
+    query(collection(admin.db, 'payments'), where('orderId', '==', refundId), limit(10)),
+  );
+  assert.equal(entries.size, 1);
+  assert.equal(entries.docs[0].data().kind, 'received');
+  await operatorService.refundPayment({
+    id: refundId,
+    amount: 44500,
+    reason: 'Клиент отменил заказ',
+  });
+  const refundEvents = await getDocs(
+    query(collection(admin.db, 'auditLog'), where('target', '==', `orders/${refundId}`), limit(10)),
+  );
+  assert.equal(
+    refundEvents.docs.some((item) => item.data().reason === 'Клиент отменил заказ'),
+    true,
+  );
+  assert.equal((await getDoc(doc(admin.db, 'orders', refundId))).data().paymentStatus, 'refunded');
+  await assertFails(updateDoc(doc(operator.db, 'orders', refundId), { paymentStatus: 'paid' }));
+  await assertFails(setDoc(doc(operator.db, 'payments', receiptId), { orderId: refundId }));
   await courierService.updateCoordinates({ id: doubleId, lat: 43.2389, lng: 76.945 });
   await assert.rejects(courierService.updateCoordinates({ id: doubleId, lat: 43.24, lng: 76.95 }), {
     code: 'admin/coordinate-rate',

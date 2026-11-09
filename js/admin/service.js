@@ -1,4 +1,5 @@
 import { getFirebase } from '../firebase-config.js';
+import { confirmPayment as confirmManualPayment, refund as createRefund } from '../payments.js';
 import { hydrateOrder } from '../order-model.js';
 import {
   ACTIVE_STATUSES,
@@ -77,7 +78,14 @@ export function createAdminService(getContext = getFirebase) {
         snapshot = await transaction.get(ref);
       if (!snapshot.exists()) throw adminError('validation');
       const order = { ...snapshot.data(), id };
-      const patch = await change({ transaction, order, profile, db, dbSdk, operationId });
+      const { auditFields = {}, ...patch } = await change({
+        transaction,
+        order,
+        profile,
+        db,
+        dbSdk,
+        operationId,
+      });
       transaction.update(ref, {
         ...patch,
         lastOperationId: operationId,
@@ -85,7 +93,7 @@ export function createAdminService(getContext = getFirebase) {
       });
       transaction.set(
         dbSdk.doc(db, 'auditLog', operationId),
-        audit(dbSdk, profile, operationId, action, `orders/${id}`),
+        audit(dbSdk, profile, operationId, action, `orders/${id}`, auditFields),
       );
       return { ...order, ...patch };
     });
@@ -120,6 +128,117 @@ export function createAdminService(getContext = getFirebase) {
         ),
       );
       return { ...page(snapshot), hasMore: snapshot.size === pageSize };
+    },
+    async exportDatabase() {
+      const { db, dbSdk, profile } = await context();
+      if (profile.role !== 'admin') throw adminError('forbidden');
+      const collections = [
+        'articles',
+        'categories',
+        'chefs',
+        'dishes',
+        'membershipRequests',
+        'orders',
+        'payments',
+        'promos',
+        'reservations',
+        'restaurants',
+        'reviews',
+        'stats',
+        'auditLog',
+        'staffDirectory',
+        'users',
+      ];
+      const output = { exportedAt: new Date().toISOString(), truncated: false, collections: {} };
+      let count = 0;
+      for (const name of collections) {
+        const records = [];
+        let cursor = null;
+        while (count < 400) {
+          const constraints = [dbSdk.orderBy(dbSdk.documentId()), dbSdk.limit(50)];
+          if (cursor) constraints.push(dbSdk.startAfter(cursor));
+          const snapshot = await dbSdk.getDocsFromServer(
+            dbSdk.query(dbSdk.collection(db, name), ...constraints),
+          );
+          records.push(...snapshot.docs.map((item) => ({ id: item.id, ...item.data() })));
+          count += snapshot.size;
+          if (snapshot.size < 50) break;
+          cursor = snapshot.docs.at(-1);
+        }
+        output.collections[name] = records;
+        if (count >= 400) {
+          output.truncated = true;
+          break;
+        }
+      }
+      return output;
+    },
+    async runMaintenance() {
+      const { db, dbSdk, profile } = await context();
+      if (!['admin', 'operator', 'manager'].includes(profile.role)) throw adminError('forbidden');
+      const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+      const constraints = [dbSdk.where('status', '==', 'new')];
+      if (profile.role === 'manager')
+        constraints.unshift(dbSdk.where('restaurantId', '==', profile.restaurantId));
+      constraints.push(dbSdk.orderBy('createdAt'), dbSdk.limit(50));
+      const snapshot = await dbSdk.getDocsFromServer(
+        dbSdk.query(dbSdk.collection(db, 'orders'), ...constraints),
+      );
+      let cancelled = 0;
+      for (const item of snapshot.docs) {
+        const createdAt = item.data().createdAt?.toMillis?.();
+        if (createdAt && createdAt < cutoff) {
+          await this.transition({
+            id: item.id,
+            expectedStatus: 'new',
+            status: 'cancelled',
+            reason: 'Автообслуживание: заказ не подтверждён 24 часа',
+          });
+          cancelled++;
+        }
+      }
+      const reservationConstraints = [dbSdk.where('status', '==', 'confirmed')];
+      if (profile.role === 'manager')
+        reservationConstraints.unshift(dbSdk.where('restaurantId', '==', profile.restaurantId));
+      reservationConstraints.push(dbSdk.orderBy('startsAt'), dbSdk.limit(50));
+      const reservations = await dbSdk.getDocsFromServer(
+        dbSdk.query(dbSdk.collection(db, 'reservations'), ...reservationConstraints),
+      );
+      let markedNoShow = 0;
+      for (const reservation of reservations.docs) {
+        if (reservation.data().startsAt.toMillis() >= Date.now()) continue;
+        const operationId = crypto.randomUUID();
+        await dbSdk.runTransaction(db, async (transaction) => {
+          const reference = dbSdk.doc(db, 'reservations', reservation.id);
+          const current = await transaction.get(reference);
+          if (
+            !current.exists() ||
+            current.data().status !== 'confirmed' ||
+            current.data().startsAt.toMillis() >= Date.now()
+          )
+            return;
+          transaction.update(reference, {
+            status: 'no_show',
+            lastOperationId: operationId,
+            updatedAt: dbSdk.serverTimestamp(),
+          });
+          transaction.set(
+            dbSdk.doc(db, 'auditLog', operationId),
+            audit(
+              dbSdk,
+              profile,
+              operationId,
+              'reservation.status',
+              `reservations/${reservation.id}`,
+              {
+                status: 'no_show',
+              },
+            ),
+          );
+          markedNoShow++;
+        });
+      }
+      return { cancelled, markedNoShow, checked: snapshot.size + reservations.size };
     },
     watchActive(filters, next, error) {
       let stop = () => {},
@@ -262,7 +381,7 @@ export function createAdminService(getContext = getFirebase) {
       return mutateOrder(
         id,
         'order.payment',
-        async ({ transaction, order, profile, db, dbSdk }) => {
+        async ({ transaction, order, profile, db, dbSdk, operationId }) => {
           if (!['admin', 'operator'].includes(profile.role)) throw adminError('forbidden');
           if (
             order.paymentStatus !== 'unpaid' ||
@@ -273,9 +392,41 @@ export function createAdminService(getContext = getFirebase) {
           const details = await transaction.get(dbSdk.doc(db, 'orders', id, 'details', 'private'));
           if (!['cash', 'terminal'].includes(details.data().paymentMethod))
             throw adminError('validation');
-          return { paymentStatus: 'paid' };
+          const payment = confirmManualPayment(
+            {
+              provider: 'manual',
+              method: details.data().paymentMethod,
+              orderId: id,
+              amount: order.total,
+              status: 'pending',
+            },
+            { role: profile.role, amount: Number(amount) },
+          );
+          transaction.set(dbSdk.doc(db, 'payments', operationId), {
+            orderId: id,
+            userId: order.userId,
+            amount: Number(amount),
+            kind: payment.status === 'paid' ? 'received' : payment.status,
+            method: details.data().paymentMethod,
+            createdAt: dbSdk.serverTimestamp(),
+            actorId: profile.uid,
+            operationId,
+          });
+          return { paymentStatus: payment.status };
         },
       );
+    },
+    refundPayment({ id, amount, reason }) {
+      return mutateOrder(id, 'order.refund', async ({ order, profile }) => {
+        const payment = createRefund(
+          { provider: 'manual', orderId: id, amount: order.total, status: order.paymentStatus },
+          { role: profile.role, amount: Number(amount), reason },
+        );
+        return {
+          paymentStatus: 'refunded',
+          auditFields: { amount: Number(amount), reason: payment.reason },
+        };
+      });
     },
     assignCourier({ id, courierId }) {
       return mutateOrder(id, 'order.assign', async ({ transaction, order, profile, db, dbSdk }) => {

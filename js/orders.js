@@ -9,6 +9,7 @@ import {
   hydrateOrder,
 } from './order-model.js';
 import { createAttemptLimiter } from './rate-limit.js';
+import { createPayment } from './payments.js';
 
 export async function requestFingerprint(lines, input, promoCode) {
   const bytes = new TextEncoder().encode(
@@ -118,6 +119,12 @@ export function createOrderService(getContext = getFirebase) {
             candle: values.candle,
             tip: values.tip,
           });
+          const paymentIntent = createPayment({
+            method: values.paymentMethod,
+            orderId: id,
+            amount: quote.total,
+          });
+          if (paymentIntent.status !== 'pending') throw orderError('validation');
           if (giftCardRecord) {
             giftCardUsed = Math.min(giftCardRecord.data.balance, quote.total);
             if (!Number.isInteger(giftCardUsed) || giftCardUsed <= 0) throw orderError('gift-card');

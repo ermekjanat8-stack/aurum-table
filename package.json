@@ -34,6 +34,7 @@
     "test:premium": "node scripts/emulators.mjs premium-test",
     "test:editorial": "node --test tests/editorial.test.mjs",
     "test:client-tools": "node --test tests/client-tools.test.mjs",
+    "test:payments": "node --test tests/payments.test.mjs",
     "pretest:hosting": "npm run prepare:hosting",
     "test:hosting": "node scripts/emulators.mjs hosting-test",
     "check": "npm run lint && npm run format:check && npm test"

@@ -42,6 +42,18 @@ export default {
   adminSettings: 'Настройки доставки',
   adminAudit: 'Журнал действий',
   adminSeed: 'Демо-данные',
+  adminOperations: 'Обслуживание и экспорт',
+  adminBackupExport: 'Экспорт доступных данных Firestore в JSON',
+  adminBackupLoading: 'Готовим выгрузку…',
+  adminBackupDone: 'Экспорт завершён. Храните файл в защищённом месте.',
+  adminBackupTruncated:
+    'Выгружено не более 400 документов. Запустите экспорт после архивации старых данных.',
+  adminBackupHelp:
+    'Экспорт доступных для чтения администратору коллекций. Закрытые коллекции и подколлекции не включены.',
+  adminMaintenanceRun: 'Выполнить обслуживание сейчас',
+  adminMaintenanceHelp:
+    'Отменяет новые заказы, которые не подтверждены персоналом более 24 часов. Автоматического расписания нет.',
+  adminMaintenanceDone: 'Отменено просроченных заказов: {count}.',
   adminLogin: 'Войдите как сотрудник',
   adminDenied: 'Этот раздел доступен сотрудникам с назначенной ролью.',
   adminRole: 'Ваша роль: {role}',
@@ -110,6 +122,11 @@ export default {
   adminPaidAmount: 'Фактически получено, ₸',
   adminPaidConfirm:
     'Подтвердить получение {amount} по заказу {id}? Это ручная отметка получения денег.',
+  adminRefund: 'Зафиксировать ручной возврат',
+  adminRefundAmount: 'Сумма возврата, ₸',
+  adminRefundReason: 'Причина возврата',
+  adminRefundConfirm:
+    'Зафиксировать возврат {amount} по заказу {id}? Переведите деньги клиенту вручную.',
   adminCourierId: 'Идентификатор курьера',
   adminAssignCourier: 'Назначить курьера',
   adminAssignConfirm: 'Назначить курьера {courier} заказу {id}?',

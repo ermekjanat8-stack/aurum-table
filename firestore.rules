@@ -317,9 +317,10 @@ service cloud.firestore {
         && validStatsForOrder(data);
     }
     function validPayment(data,id) {
-      return hasRole(['admin','operator']) && resource.data.status in ['new','preparing','ready','on_way'] && resource.data.paymentStatus=='unpaid' && data.paymentStatus=='paid'
+      return hasRole(['admin','operator']) && resource.data.status in ['new','preparing','ready','on_way','delivered']
         && data.diff(resource.data).affectedKeys().hasOnly(['paymentStatus','lastOperationId','updatedAt']) && data.updatedAt==request.time
-        && get(/databases/$(database)/documents/orders/$(id)/details/private).data.paymentMethod in ['cash','terminal'] && validAuditLink(data.lastOperationId,'orders/'+id,'order.payment');
+        && ((resource.data.paymentStatus=='unpaid' && data.paymentStatus=='paid' && get(/databases/$(database)/documents/orders/$(id)/details/private).data.paymentMethod in ['cash','terminal'] && validAuditLink(data.lastOperationId,'orders/'+id,'order.payment'))
+          || (resource.data.paymentStatus=='paid' && data.paymentStatus=='refunded' && validAuditLink(data.lastOperationId,'orders/'+id,'order.refund')));
     }
     function validAssignment(data,id) {
       let courier=get(/databases/$(database)/documents/users/$(data.courierId)).data;
@@ -372,6 +373,9 @@ service cloud.firestore {
         && data.keys().hasOnly(['actorId','action','target','operationId','createdAt','messageId'])
         && getAfter(/databases/$(database)/documents/orders/$(parts[1])/messages/$(data.messageId)).data.lastOperationId==id
         && getAfter(/databases/$(database)/documents/orders/$(parts[1])/messages/$(data.messageId)).data.createdAt==request.time;
+      let refundEvent=data.action=='order.refund' && hasRole(['admin','operator']) && parts[0]=='orders'
+        && data.keys().hasOnly(['actorId','action','target','operationId','createdAt','amount','reason'])
+        && data.amount is int && data.amount==after.total && shortText(data.reason,3,300) && after.paymentStatus=='refunded';
       let catalogEvent=parts[0] in ['restaurants','dishes','categories','chefs','articles','promos','reviews','settings']
         && data.action in ['catalog.save','catalog.archive']
         && data.keys().hasOnly(['actorId','action','target','operationId','createdAt']);
@@ -385,7 +389,7 @@ service cloud.firestore {
         || (parts[0]=='giftCards' && data.action=='gift-card.issue' && data.keys().hasOnly(['actorId','action','target','operationId','createdAt']));
       return activeUser() && hasRole(['admin','operator','manager','courier']) && id==data.operationId
         && id.matches('^[a-f0-9-]{36}$') && data.actorId==request.auth.uid && data.createdAt==request.time
-        && parts.size()==2 && (messageEvent || (after.lastOperationId==id && after.updatedAt==request.time && otherEvent));
+        && parts.size()==2 && (messageEvent || (after.lastOperationId==id && after.updatedAt==request.time && (otherEvent || refundEvent)));
     }
     function validVersionWrite(data) {
       let audit=getAfter(/databases/$(database)/documents/auditLog/$(data.lastOperationId)).data;
@@ -534,7 +538,7 @@ function catalogOrdering(data) {
       allow get: if (activeUser() && !exists(/databases/$(database)/documents/orders/$(id))) || ownRecord(resource.data) || staffRecord(resource.data) || (hasRole(['courier']) && resource.data.courierId == request.auth.uid) || closingOwner(resource.data.userId);
       allow list: if bounded() && (ownRecord(resource.data) || staffRecord(resource.data) || (hasRole(['courier']) && resource.data.courierId == request.auth.uid) || closingOwner(resource.data.userId));
       allow create: if validOrder(request.resource.data, id);
-      allow update: if validStaffTransition(request.resource.data,id) || validPayment(request.resource.data,id) || validAssignment(request.resource.data,id) || validCoordinates(request.resource.data,id);
+      allow update: if (request.resource.data.diff(resource.data).affectedKeys().hasAny(['paymentStatus']) && validPayment(request.resource.data,id)) || validStaffTransition(request.resource.data,id) || validAssignment(request.resource.data,id) || validCoordinates(request.resource.data,id);
       allow delete: if false;
       match /details/{key} {
         function orderData() { return get(/databases/$(database)/documents/orders/$(id)).data; }
@@ -615,7 +619,16 @@ function catalogOrdering(data) {
     match /payments/{id} {
       allow get: if hasRole(['admin', 'operator']) || ownRecord(get(/databases/$(database)/documents/orders/$(resource.data.orderId)).data);
       allow list: if bounded() && (hasRole(['admin', 'operator']) || ownRecord(get(/databases/$(database)/documents/orders/$(resource.data.orderId)).data));
-      allow write: if false;
+      function linkedPayment(data) {
+        return hasRole(['admin','operator']) && id.matches('^[a-f0-9-]{36}$')
+          && data.keys().hasOnly(['orderId','userId','amount','kind','method','reason','createdAt','actorId','operationId'])
+          && data.orderId.matches('^[a-f0-9-]{36}$') && data.userId is string && data.amount is int && data.amount>0
+          && data.kind in ['received','refund'] && data.actorId==request.auth.uid && data.createdAt==request.time && data.operationId==id
+          && ((data.kind=='received' && data.method in ['cash','terminal'] && !('reason' in data))
+            || (data.kind=='refund' && !('method' in data) && shortText(data.reason,3,300)));
+      }
+      allow create: if linkedPayment(request.resource.data);
+      allow update,delete: if false;
     }
     match /giftCards/{hash} {
       allow get: if activeUser() && hash.matches('^[a-f0-9]{64}$');

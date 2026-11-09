@@ -43,6 +43,7 @@ const SECTION_KEYS = {
   seed: 'adminSeed',
   reservations: 'premiumAdminReservations',
   membershipRequests: 'premiumAdminMemberships',
+  operations: 'adminOperations',
 };
 const SECTIONS = {
   admin: Object.keys(SECTION_KEYS),
@@ -323,7 +324,7 @@ export function initAdminPage({
       },
     };
   }
-  function shell(value) {
+  async function shell(value) {
     if (!alive) return;
     const identity = `${value.user?.uid || ''}:${value.profile?.role || ''}:${value.profile?.restaurantId || ''}:${!!value.profile?.blocked}`;
     if (identity === session?.identity) return;
@@ -350,6 +351,17 @@ export function initAdminPage({
     }
     const sections = SECTIONS[value.profile.role],
       query = new URL(location.href).searchParams.get('section');
+    if (typeof service.runMaintenance === 'function') {
+      const key = `aurum-maintenance:${value.user.uid}`;
+      try {
+        if (!sessionStorage.getItem(key)) {
+          await service.runMaintenance();
+          sessionStorage.setItem(key, new Date().toISOString());
+        }
+      } catch {
+        // Следующее открытие панели повторит обслуживание, если эмулятор или сеть недоступны.
+      }
+    }
     activeSection = sections.includes(query) ? query : sections[0];
     show(activeSection);
   }
@@ -394,6 +406,7 @@ export function initAdminPage({
     root.replaceChildren(layout);
     const message = feedback(content);
     if (key === 'dashboard') void dashboard(content, message);
+    else if (key === 'operations') operations(content, message);
     else if (key === 'orders') orders(content, message);
     else if (key === 'reservations' || key === 'membershipRequests')
       void premiumRecords(content, message, key);
@@ -586,6 +599,50 @@ export function initAdminPage({
       void load();
     });
     await load();
+  }
+  function operations(target, message) {
+    const download = button('adminBackupExport', async () => {
+      download.disabled = true;
+      message.textContent = t('adminBackupLoading');
+      try {
+        const data = await service.exportDatabase();
+        const url = URL.createObjectURL(
+          new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
+        );
+        const link = el('a', {
+          href: url,
+          download: `aurum-firestore-${new Date().toISOString().slice(0, 10)}.json`,
+        });
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 0);
+        message.textContent = data.truncated ? t('adminBackupTruncated') : t('adminBackupDone');
+      } catch (error) {
+        message.setAttribute('role', 'alert');
+        message.textContent = adminErrorText(error);
+      } finally {
+        download.disabled = false;
+      }
+    });
+    const maintenance = button(
+      'adminMaintenanceRun',
+      () =>
+        void run(
+          maintenance,
+          message,
+          () => service.runMaintenance(),
+          (result) => {
+            message.textContent = t('adminMaintenanceDone', { count: result.cancelled });
+          },
+        ),
+    );
+    target.append(
+      el('p', { class: 'field-help' }, t('adminBackupHelp')),
+      download,
+      el('p', { class: 'field-help' }, t('adminMaintenanceHelp')),
+      maintenance,
+    );
   }
   function orders(target, message) {
     const version = revision,
