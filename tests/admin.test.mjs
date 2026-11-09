@@ -185,6 +185,31 @@ test('Журнал принимает публикации только чере
     'published',
   );
 });
+
+test('Уведомления доступны только владельцу и создаются лишь для доступного блюда', async () => {
+  const id = randomUUID();
+  const reference = doc(customer.db, 'notifications', id);
+  await setDoc(reference, {
+    userId: customer.auth.currentUser.uid,
+    type: 'dish_available',
+    entityId: 'noir-wagyu',
+    createdAt: serverTimestamp(),
+    read: false,
+  });
+  assert.equal((await getDoc(reference)).data().type, 'dish_available');
+  await assertFails(getDoc(doc(operator.db, 'notifications', id)));
+  await updateDoc(reference, { read: true });
+  await assertFails(updateDoc(reference, { read: false }));
+  await assertFails(
+    setDoc(doc(customer.db, 'notifications', randomUUID()), {
+      userId: customer.auth.currentUser.uid,
+      type: 'dish_available',
+      entityId: 'missing-dish',
+      createdAt: serverTimestamp(),
+      read: false,
+    }),
+  );
+});
 test('Служебные изменения требуют связанный журнал; заказ, балансы и роли нельзя подменить прямым SDK', async () => {
   await assertFails(updateDoc(doc(customer.db, 'orders', singleId), { status: 'preparing' }));
   await assertFails(

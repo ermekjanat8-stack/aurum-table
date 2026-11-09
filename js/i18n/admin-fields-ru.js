@@ -29,6 +29,7 @@ export default {
   adminFieldDescription: 'Описание',
   adminFieldIngredients: 'Ингредиенты: один на строку',
   adminFieldFinish: 'Завершение подачи',
+  adminFieldAllergensReviewed: 'Состав аллергенов проверен',
   adminFieldAllergens: 'Аллергены',
   adminFieldDietary: 'Диеты',
   adminFieldSeasons: 'Сезоны',

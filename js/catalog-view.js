@@ -151,6 +151,18 @@ export function dishCard(dish, { onOpen } = {}) {
       });
   card.append(link, body);
   body.append(favoriteButton('dish', dish.id));
+  body.append(
+    el(
+      'button',
+      {
+        type: 'button',
+        class: 'compare-button',
+        'data-compare-id': dish.id,
+        'aria-pressed': 'false',
+      },
+      t('compareAdd'),
+    ),
+  );
   return card;
 }
 

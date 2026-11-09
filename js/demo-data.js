@@ -397,6 +397,7 @@ export const dishes = specs.map(
       weight,
       ingredients,
       finish,
+      allergensReviewed: true,
       allergens,
       dietary,
       seasons,

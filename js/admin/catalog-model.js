@@ -73,6 +73,7 @@ export const EDITOR_FIELDS = Object.freeze({
     field('description', 'textarea', { max: 2000 }),
     field('ingredients', 'lines'),
     field('finish', 'textarea', { max: 1000 }),
+    field('allergensReviewed', 'checkbox'),
     field('allergens', 'multi', { options: options(ALLERGENS, 'allergen') }),
     field('dietary', 'multi', { options: options(DIETS, 'diet') }),
     field('seasons', 'multi', {
@@ -302,6 +303,7 @@ export function newRecord(collection, restaurantId = '') {
         description: '',
         ingredients: [],
         finish: '',
+        allergensReviewed: false,
         allergens: [],
         dietary: [],
         seasons: ['winter', 'spring', 'summer', 'autumn'],
@@ -485,6 +487,7 @@ export function normalizeCatalogRecord(collection, id, input) {
       fail();
   }
   if (collection === 'dishes') {
+    if (result.allergensReviewed !== true) fail();
     if (result.soldToday > result.dailyLimit) fail();
     result.ingredients = list(result.ingredients, 30, 120);
     result.allergens = known(result.allergens, ALLERGENS);

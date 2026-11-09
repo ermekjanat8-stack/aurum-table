@@ -32,6 +32,7 @@ test('Модель отклоняет подмену типов/опций, не
     { price: Infinity },
     { dailyLimit: 0, soldToday: 1 },
     { isSignature: 'true' },
+    { allergensReviewed: false },
     { options: [{ id: 'extra', name: 'Дополнение', price: -1 }] },
     {
       options: Array.from({ length: 4 }, (_, index) => ({

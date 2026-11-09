@@ -1,0 +1,232 @@
+.client-tools-main {
+  padding-block: clamp(56px, 9vw, 120px) 100px;
+}
+
+.client-tools-main > h1 {
+  max-width: 13ch;
+  margin-bottom: 16px;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(48px, 8vw, 92px);
+  font-weight: 400;
+  line-height: 0.98;
+}
+
+.client-tools-main > .section-intro {
+  max-width: 62ch;
+  margin-bottom: 56px;
+}
+
+.smart-pick-form {
+  width: min(100%, 720px);
+  padding: clamp(24px, 5vw, 56px);
+  border: 1px solid var(--line);
+  background: linear-gradient(135deg, rgb(18 18 18 / 96%), rgb(7 7 7 / 94%));
+}
+
+.pick-step {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pick-step[hidden] {
+  display: none;
+}
+
+.pick-step legend {
+  margin-bottom: 28px;
+  color: var(--text);
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(30px, 5vw, 48px);
+}
+
+.pick-step .catalog-field {
+  max-width: 420px;
+}
+
+.pick-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px 20px;
+  padding: 0;
+  border: 0;
+}
+
+.pick-progress {
+  margin-block: 28px 16px;
+  color: var(--gold-light);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.pick-controls,
+.compare-product {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.smart-pick-results {
+  margin-top: 46px;
+}
+
+.smart-pick-results .section {
+  margin-block: 48px;
+}
+
+.smart-pick-results .section > h2,
+.wishlist-root h2 {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(30px, 5vw, 48px);
+  font-weight: 400;
+}
+
+.compare-dock {
+  position: fixed;
+  z-index: 50;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--line);
+  background: rgb(7 7 7 / 96%);
+  backdrop-filter: blur(14px);
+}
+
+.compare-dock[hidden] {
+  display: none;
+}
+
+.compare-dock > span {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.compare-button,
+.favorite-button {
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-soft);
+  background: transparent;
+  color: var(--gold-light);
+  cursor: pointer;
+}
+
+.compare-button:hover,
+.favorite-button:hover,
+.compare-button[aria-pressed='true'],
+.favorite-button[aria-pressed='true'] {
+  border-color: var(--gold);
+  background: rgb(201 165 92 / 8%);
+}
+
+.comparison-table {
+  overflow-x: auto;
+  border-top: 1px solid var(--line);
+}
+
+.compare-row {
+  display: grid;
+  grid-template-columns: minmax(130px, 0.7fr) repeat(3, minmax(170px, 1fr));
+  min-width: 650px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.compare-row > * {
+  margin: 0;
+  padding: 18px 14px;
+  border-right: 1px solid var(--line-soft);
+}
+
+.compare-row > h3 {
+  color: var(--gold-light);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.compare-row .is-different {
+  background: rgb(201 165 92 / 8%);
+  color: var(--gold-light);
+}
+
+.compare-product {
+  align-items: flex-start;
+  flex-direction: column;
+}
+
+.wishlist-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 24px;
+}
+
+.notice-list {
+  display: grid;
+  gap: 0;
+  margin-top: 20px;
+}
+
+.notice-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.notice-row.is-unread {
+  border-left: 2px solid var(--gold);
+  background: rgb(201 165 92 / 5%);
+}
+
+.notification-header-button {
+  position: relative;
+  display: inline-grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  color: var(--gold-light);
+  font-size: 20px;
+}
+
+.notification-count {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  min-width: 17px;
+  height: 17px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--gold);
+  color: var(--bg);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.notification-count[hidden] {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .compare-dock {
+    justify-content: space-between;
+    padding-inline: 14px;
+  }
+
+  .compare-dock > span {
+    max-width: 13ch;
+  }
+
+  .notice-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

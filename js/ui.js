@@ -31,6 +31,8 @@ function renderChrome() {
     const nav = el('nav', { class: 'site-nav', id: 'site-nav', 'aria-label': t('mainNavigation') });
     for (const [label, href] of [
       ['navRestaurants', '/restaurants.html'],
+      ['navSmartPick', '/smart-pick.html'],
+      ['navWishlist', '/wishlist.html'],
       ['navSeason', '/#season'],
       ['navJournal', '/journal.html'],
       ['navPhilosophy', '/#philosophy'],
@@ -45,6 +47,20 @@ function renderChrome() {
         t('authLoginLink'),
       ),
     );
+    const notifications = el(
+      'a',
+      {
+        class: 'notification-header-button',
+        href: '/wishlist.html#notifications',
+        'data-notification-link': '',
+      },
+      t('wishlistNotificationGlyph'),
+    );
+    notifications.setAttribute('aria-label', t('wishlistNotificationsTitle'));
+    notifications.append(
+      el('span', { class: 'notification-count', 'data-notification-count': '', hidden: '' }),
+    );
+    actions.append(notifications);
     const cart = el('button', {
       class: 'cart-header-button',
       type: 'button',
@@ -101,6 +117,8 @@ function renderChrome() {
     links.append(
       el('a', { class: 'text-link', href: '/#philosophy' }, t('navPhilosophy')),
       el('a', { class: 'text-link', href: '/restaurants.html' }, t('navRestaurants')),
+      el('a', { class: 'text-link', href: '/smart-pick.html' }, t('navSmartPick')),
+      el('a', { class: 'text-link', href: '/wishlist.html' }, t('navWishlist')),
       el('a', { class: 'text-link', href: '/reserve.html' }, t('reservationLink')),
       el('a', { class: 'text-link', href: '/gift-cards.html' }, t('giftTitle')),
       el('a', { class: 'text-link', href: '/gold-club.html' }, t('membershipTitle')),

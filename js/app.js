@@ -26,6 +26,9 @@ const titles = {
   journal: 'journalTitle',
   article: 'journalTitle',
   chef: 'chefEyebrow',
+  wishlist: 'wishlistTitle',
+  compare: 'compareTitle',
+  'smart-pick': 'smartPickTitle',
 };
 document.title = `${CONFIG.brandName} — ${t(titles[document.body.dataset.page] || 'homeTitle')}`;
 initCursor();
@@ -106,6 +109,10 @@ const orderStyles = document.createElement('link');
 orderStyles.rel = 'stylesheet';
 orderStyles.href = '/css/orders.css';
 document.head.append(orderStyles);
+const clientToolStyles = document.createElement('link');
+clientToolStyles.rel = 'stylesheet';
+clientToolStyles.href = '/css/client-tools.css';
+document.head.append(clientToolStyles);
 import('./cart-ui.js').then(({ initCartUI }) => initCartUI());
 if (document.body.dataset.page === 'checkout')
   import('./checkout-page.js').then(({ initCheckout }) => initCheckout());
@@ -121,5 +128,22 @@ if (document.body.dataset.page === 'gift-cards')
   import('./premium-page.js').then(({ initGiftCardsPage }) => initGiftCardsPage());
 if (document.body.dataset.page === 'gold-club')
   import('./premium-page.js').then(({ initGoldClubPage }) => initGoldClubPage());
-if (['home', 'restaurants', 'restaurant', 'cart'].includes(document.body.dataset.page))
+if (
+  ['home', 'restaurants', 'restaurant', 'cart', 'wishlist', 'smart-pick'].includes(
+    document.body.dataset.page,
+  )
+)
   import('./favorites-ui.js').then(({ initFavorites }) => initFavorites());
+if (
+  ['home', 'restaurants', 'restaurant', 'smart-pick', 'wishlist'].includes(
+    document.body.dataset.page,
+  )
+)
+  import('./compare.js').then(({ initCompare }) => initCompare());
+if (document.body.dataset.page === 'wishlist')
+  import('./wishlist.js').then(({ initWishlistPage }) => initWishlistPage());
+if (document.body.dataset.page === 'smart-pick')
+  import('./smart-pick.js').then(({ initSmartPick }) => initSmartPick());
+if (document.body.dataset.page === 'compare')
+  import('./compare.js').then(({ initComparePage }) => initComparePage());
+import('./notifications-ui.js').then(({ initNotifications }) => initNotifications());

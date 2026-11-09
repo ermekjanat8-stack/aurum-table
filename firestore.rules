@@ -425,10 +425,10 @@ function catalogRestaurant(data,id) {
     && data.acceptsReservations is bool && data.acceptsChefHome is bool && catalogInteger(data.tablesPerSlot,0,100) && catalogInteger(data.reservationDepositPercent,0,100) && data.active is bool && catalogInteger(data.order,0,10000);
 }
 function catalogDish(data) {
-  return data.keys().hasOnly(['restaurantId','section','name','description','price','weight','ingredients','finish','allergens','dietary','seasons','isSignature','isTastingMenu','alcohol','image','imagePublicId','nutrition','cookTime','options','courses','pairingWineIds','pairingNotes','tags','available','dailyLimit','soldToday','rating','ratingCount','order','createdAt','updatedAt','lastOperationId'])
+  return data.keys().hasOnly(['restaurantId','section','name','description','price','weight','ingredients','finish','allergensReviewed','allergens','dietary','seasons','isSignature','isTastingMenu','alcohol','image','imagePublicId','nutrition','cookTime','options','courses','pairingWineIds','pairingNotes','tags','available','dailyLimit','soldToday','rating','ratingCount','order','createdAt','updatedAt','lastOperationId'])
     && catalogParent(data) && data.section in ['appetizers','mains','desserts','tasting'] && shortText(data.name,2,100) && catalogText(data.description,2000)
     && catalogInteger(data.price,1,1000000) && catalogInteger(data.weight,1,10000) && catalogStrings(data.ingredients,30,120) && catalogText(data.finish,1000)
-    && data.allergens is list && data.allergens.size()<=9 && data.allergens.hasOnly(['gluten','nuts','peanuts','milk','eggs','fish','shellfish','soy','sesame'])
+    && data.allergensReviewed==true && data.allergens is list && data.allergens.size()<=9 && data.allergens.hasOnly(['gluten','nuts','peanuts','milk','eggs','fish','shellfish','soy','sesame'])
     && data.dietary is list && data.dietary.size()<=5 && data.dietary.hasOnly(['vegan','vegetarian','halal','glutenFree','lactoseFree'])
     && data.seasons is list && data.seasons.size()<=4 && data.seasons.hasOnly(['winter','spring','summer','autumn'])
     && data.isSignature is bool && data.isTastingMenu is bool && data.get('alcohol',false) is bool && catalogImage(data.image) && catalogText(data.get('imagePublicId',''),200)
@@ -581,7 +581,18 @@ function catalogOrdering(data) {
     match /notifications/{id} {
       allow get: if ownRecord(resource.data);
       allow list: if bounded() && ownRecord(resource.data);
-      allow write: if false;
+      allow create: if activeUser() && id.matches('^[a-f0-9-]{36}$')
+        && request.resource.data.keys().hasOnly(['userId','type','entityId','season','createdAt','read'])
+        && request.resource.data.keys().hasAll(['userId','type','entityId','createdAt','read'])
+        && request.resource.data.userId==request.auth.uid && request.resource.data.type in ['dish_available','dish_seasonal']
+        && request.resource.data.entityId.matches('^[a-zA-Z0-9_-]{1,80}$') && request.resource.data.createdAt==request.time && request.resource.data.read==false
+        && get(/databases/$(database)/documents/dishes/$(request.resource.data.entityId)).data.available==true
+        && (request.resource.data.type=='dish_available'
+          || (request.resource.data.season in ['winter','spring','summer','autumn']
+            && get(/databases/$(database)/documents/dishes/$(request.resource.data.entityId)).data.seasons.hasAny([request.resource.data.season])));
+      allow update: if ownRecord(resource.data) && resource.data.read==false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']) && request.resource.data.read==true;
+      allow delete: if false;
     }
     match /memberships/{id} {
       allow get: if own(id) || hasRole(['admin']);
