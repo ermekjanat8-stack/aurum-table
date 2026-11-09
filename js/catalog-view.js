@@ -1,5 +1,5 @@
 import { CONFIG } from './config.js';
-import { t } from './i18n.js';
+import { currentLocale, t } from './i18n.js';
 import { el } from './ui.js';
 import { messageKey, currentSeason, isDishAvailable } from './catalog.js';
 import { localMediaUrl, attachVideoCover } from './catalog-media.js';
@@ -7,7 +7,7 @@ import { openModal, closeModal } from './modal.js';
 import { cartStore } from './cart.js';
 
 export const money = (amount) =>
-  new Intl.NumberFormat(CONFIG.locale, {
+  new Intl.NumberFormat(currentLocale(), {
     style: 'currency',
     currency: CONFIG.currency,
     maximumFractionDigits: 0,

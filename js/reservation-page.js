@@ -1,7 +1,7 @@
 import { authService } from './auth.js';
 import { premiumService } from './premium.js';
 import { el } from './ui.js';
-import { t } from './i18n.js';
+import { currentLocale, t } from './i18n.js';
 import { CONFIG } from './config.js';
 
 const field = (name, label, attributes = {}) => {
@@ -129,7 +129,7 @@ export function initReservationPage({ service = premiumService, auth = authServi
             if (!page.items.length) mine.append(el('p', {}, t('reservationMineEmpty')));
             for (const record of page.items) {
               const item = el('article', { class: 'premium-card' });
-              const dateText = new Intl.DateTimeFormat(CONFIG.locale, {
+              const dateText = new Intl.DateTimeFormat(currentLocale(), {
                 timeZone: CONFIG.timeZone,
                 dateStyle: 'medium',
                 timeStyle: 'short',

@@ -22,6 +22,17 @@ test('Hosting отдаёт стартовую страницу и ES-модул�
     '/js/config.js',
     '/js/i18n/ru.js',
     '/css/base.css',
+    '/manifest.json',
+    '/sw.js',
+    '/offline.html',
+    '/legal/privacy.html',
+    '/legal/terms.html',
+    '/legal/cookies.html',
+    '/legal/delivery.html',
+    '/css/legal.css',
+    '/js/platform.js',
+    '/js/i18n/kk.js',
+    '/js/i18n/en.js',
   ]) {
     const response = await fetch(`${origin}${path}`);
     assert.equal(response.status, 200, path);
@@ -68,6 +79,16 @@ test('Неизвестный адрес возвращает настоящую 
   assert.match(await response.text(), /data-page="404"/);
 });
 
+test('Robots.txt закрывает приватные разделы, а demo-хост не публикует sitemap с вымышленным доменом', async () => {
+  const robots = await fetch(`${origin}/robots.txt`);
+  assert.equal(robots.status, 200);
+  const rules = await robots.text();
+  assert.match(rules, /Disallow: \/admin\//);
+  assert.match(rules, /Disallow: \/account\.html/);
+  assert.doesNotMatch(rules, /Sitemap:/);
+  assert.equal((await fetch(`${origin}/sitemap.xml`)).status, 404);
+});
+
 test('Локальные ссылки HTML, CSS и ES-модулей не ведут к отсутствующим ресурсам', async () => {
   const pending = [
     '/',
@@ -89,6 +110,14 @@ test('Локальные ссылки HTML, CSS и ES-модулей не вед
     '/journal.html',
     '/article.html',
     '/chef.html',
+    '/compare.html',
+    '/wishlist.html',
+    '/smart-pick.html',
+    '/offline.html',
+    '/legal/privacy.html',
+    '/legal/terms.html',
+    '/legal/cookies.html',
+    '/legal/delivery.html',
   ];
   const checked = new Set();
   while (pending.length) {
@@ -135,6 +164,13 @@ test('Тексты, подписи контролов и alt в HTML имеют 
     '/journal.html',
     '/article.html',
     '/chef.html',
+    '/compare.html',
+    '/wishlist.html',
+    '/smart-pick.html',
+    '/legal/privacy.html',
+    '/legal/terms.html',
+    '/legal/cookies.html',
+    '/legal/delivery.html',
   ]) {
     const source = await (await fetch(`${origin}${path}`)).text();
     for (const [, key] of source.matchAll(/data-i18n(?:-label|-alt)?="([^"]+)"/g)) {

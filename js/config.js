@@ -3,6 +3,7 @@ export const CONFIG = Object.freeze({
   defaultLanguage: 'ru',
   supportedLanguages: Object.freeze(['ru', 'kk', 'en']),
   locale: 'ru-KZ',
+  siteUrl: '',
   currency: 'KZT',
   timeZone: 'Asia/Almaty',
   phoneCountryCode: '+7',

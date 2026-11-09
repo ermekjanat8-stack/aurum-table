@@ -3,6 +3,7 @@ import { t } from './i18n.js';
 import { initUI } from './ui.js';
 import { initCursor } from './cursor.js';
 import { initTransitions } from './router-transitions.js';
+import { initPlatform } from './platform.js';
 
 initUI();
 import('./music.js').then(({ initBackgroundMusic }) => initBackgroundMusic());
@@ -29,8 +30,13 @@ const titles = {
   wishlist: 'wishlistTitle',
   compare: 'compareTitle',
   'smart-pick': 'smartPickTitle',
+  'legal-privacy': 'legalPrivacyTitle',
+  'legal-terms': 'legalTermsTitle',
+  'legal-cookies': 'legalCookiesTitle',
+  'legal-delivery': 'legalDeliveryTitle',
 };
 document.title = `${CONFIG.brandName} — ${t(titles[document.body.dataset.page] || 'homeTitle')}`;
+initPlatform();
 initCursor();
 initTransitions();
 window.addEventListener('pageshow', (event) => {

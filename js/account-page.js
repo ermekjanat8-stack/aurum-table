@@ -6,7 +6,7 @@ import { cartStore } from './cart.js';
 import { orderField } from './checkout-page.js';
 import { money, restaurantUrl } from './catalog-view.js';
 import { el } from './ui.js';
-import { t } from './i18n.js';
+import { currentLocale, t } from './i18n.js';
 import { CONFIG } from './config.js';
 import { deliveryMap } from './delivery-map.js';
 
@@ -414,7 +414,7 @@ export function initAccountPage({
                   {},
                   t('accountOrderDate', {
                     date: date
-                      ? new Intl.DateTimeFormat(CONFIG.locale, {
+                      ? new Intl.DateTimeFormat(currentLocale(), {
                           dateStyle: 'medium',
                           timeZone: CONFIG.timeZone,
                         }).format(date)

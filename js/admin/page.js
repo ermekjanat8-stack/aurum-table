@@ -6,7 +6,7 @@ import { orderSummary } from '../cart-ui.js';
 import { uploadAdminImage } from './cloudinary.js';
 import { seedDemo } from './demo.js';
 import { el } from '../ui.js';
-import { t } from '../i18n.js';
+import { currentLocale, t } from '../i18n.js';
 import { money } from '../catalog-view.js';
 import { CONFIG } from '../config.js';
 import { premiumService } from '../premium.js';
@@ -59,7 +59,7 @@ const dateText = (value) => {
     (value instanceof Date ? value.getTime() : typeof value === 'number' ? value : null);
   return millis === null
     ? '—'
-    : new Intl.DateTimeFormat(CONFIG.locale, {
+    : new Intl.DateTimeFormat(currentLocale(), {
         timeZone: CONFIG.timeZone,
         dateStyle: 'medium',
         timeStyle: 'short',

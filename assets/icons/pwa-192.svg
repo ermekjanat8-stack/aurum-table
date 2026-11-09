@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <rect width="192" height="192" fill="#070707" />
+  <path d="M26 26h140v140H26z" fill="none" stroke="#C9A55C" stroke-width="2" />
+  <path d="M38 38h116v116H38z" fill="none" stroke="#C9A55C" stroke-opacity=".4" />
+  <text x="96" y="112" fill="#EDE6D6" font-family="Georgia,serif" font-size="55" text-anchor="middle">AT</text>
+</svg>

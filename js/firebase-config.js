@@ -1,4 +1,5 @@
 import { CONFIG } from './config.js';
+import { getLanguage } from './i18n.js';
 
 export const FIREBASE_SDK_VERSION = '10.14.1';
 export const CONSENT_VERSION = '2026-11-06';
@@ -66,6 +67,6 @@ async function initialize() {
     );
     dbSdk.connectFirestoreEmulator(db, CONFIG.emulators.host, CONFIG.emulators.firestorePort);
   }
-  auth.languageCode = CONFIG.defaultLanguage;
+  auth.languageCode = getLanguage();
   return { app, auth, db, authSdk, dbSdk, emulated: configuration.emulated };
 }

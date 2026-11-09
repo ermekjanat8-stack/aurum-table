@@ -256,10 +256,14 @@ small {
   gap: 20px;
   align-items: center;
 }
-.language-label {
+.language-selector {
   color: var(--gold);
+  background: var(--bg);
+  border: 1px solid var(--line-soft);
   font-size: 11px;
   letter-spacing: 0.1em;
+  min-height: 36px;
+  padding: 4px 24px 4px 8px;
 }
 .auth-header-link {
   font-size: 11px;

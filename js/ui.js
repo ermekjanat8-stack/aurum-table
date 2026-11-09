@@ -1,5 +1,5 @@
 import { CONFIG } from './config.js';
-import { applyTranslations, t } from './i18n.js';
+import { applyTranslations, getLanguage, setLanguage, t } from './i18n.js';
 import { initModals } from './modal.js';
 
 export function el(tag, attributes = {}, text) {
@@ -39,8 +39,25 @@ function renderChrome() {
     ])
       nav.append(el('a', { href, class: 'text-link' }, t(label)));
     const actions = el('div', { class: 'header-actions' });
+    const language = el('select', {
+      class: 'language-selector',
+      'aria-label': t('languageSelect'),
+      title: t('currentLanguage'),
+    });
+    for (const [code, key] of [
+      ['ru', 'languageRu'],
+      ['kk', 'languageKk'],
+      ['en', 'languageEn'],
+    ]) {
+      const option = el('option', { value: code }, t(key));
+      option.selected = getLanguage() === code;
+      language.append(option);
+    }
+    language.addEventListener('change', () => {
+      if (setLanguage(language.value)) location.reload();
+    });
     actions.append(
-      el('span', { class: 'language-label', 'aria-label': t('currentLanguage') }, t('languageRu')),
+      language,
       el(
         'a',
         { class: 'auth-header-link', href: '/login.html', 'data-auth-link': '' },
@@ -125,6 +142,13 @@ function renderChrome() {
       el('a', { class: 'text-link', href: '/design.html' }, t('designCollection')),
       el('a', { class: 'text-link', href: '#main' }, t('backToTop')),
     );
+    for (const [label, href] of [
+      ['footerPrivacy', '/legal/privacy.html'],
+      ['footerTerms', '/legal/terms.html'],
+      ['footerCookies', '/legal/cookies.html'],
+      ['footerDelivery', '/legal/delivery.html'],
+    ])
+      links.append(el('a', { class: 'text-link', href }, t(label)));
     top.append(identity, links);
     const bottom = el('div', { class: 'footer-bottom' });
     bottom.append(el('p', {}, t('demoDisclaimer')), el('span', {}, t('footerPlace')));

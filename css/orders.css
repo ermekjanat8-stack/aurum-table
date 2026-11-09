@@ -276,7 +276,7 @@
   filter: grayscale(1) invert(1) sepia(0.3);
 }
 @media (max-width: 1000px) {
-  .site-header .language-label {
+  .site-header .language-selector {
     display: none;
   }
   .site-header .header-inner {
@@ -357,7 +357,7 @@
   }
 }
 @media (max-width: 680px) {
-  .site-header .language-label {
+  .site-header .language-selector {
     display: none;
   }
   .site-header .header-actions {

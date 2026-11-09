@@ -1,7 +1,7 @@
 import { authService } from './auth.js';
 import { orderService } from './orders.js';
 import { el } from './ui.js';
-import { t } from './i18n.js';
+import { currentLocale, t } from './i18n.js';
 import { CONFIG } from './config.js';
 import { orderSummary } from './cart-ui.js';
 import { deliveryMap } from './delivery-map.js';
@@ -84,7 +84,7 @@ export function initTracking({ service = orderService, auth = authService } = {}
         {},
         order.deliveryMode === 'slot' && order.deliveryAt
           ? t('trackingScheduled', {
-              date: new Intl.DateTimeFormat(CONFIG.locale, {
+              date: new Intl.DateTimeFormat(currentLocale(), {
                 timeZone: CONFIG.timeZone,
                 dateStyle: 'medium',
                 timeStyle: 'short',

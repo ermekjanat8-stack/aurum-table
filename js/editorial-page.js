@@ -53,6 +53,41 @@ async function readArticle(slug) {
 async function renderArticle(root, article) {
   document.title = `${article.title} — ${CONFIG.brandName}`;
   document.querySelector('[data-article-description]')?.setAttribute('content', article.excerpt);
+  const canonical = document.querySelector('link[rel="canonical"]');
+  if (canonical)
+    canonical.href = new URL(
+      `/article.html?slug=${encodeURIComponent(article.id)}`,
+      location.origin,
+    ).href;
+  const ogUrl = document.head.querySelector('meta[property="og:url"]');
+  if (ogUrl && canonical) ogUrl.content = canonical.href;
+  for (const [name, content] of [
+    ['og:title', document.title],
+    ['og:description', article.excerpt],
+    ['og:type', 'article'],
+  ]) {
+    let node = document.head.querySelector(`meta[property="${name}"]`);
+    if (!node) {
+      node = document.createElement('meta');
+      node.setAttribute('property', name);
+      document.head.append(node);
+    }
+    node.content = content;
+  }
+  const schema = document.createElement('script');
+  schema.type = 'application/ld+json';
+  schema.textContent = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: article.title,
+    description: article.excerpt,
+    author: { '@type': 'Person', name: article.author },
+    datePublished: timestamp(article.publishedAt)?.toISOString(),
+    image: new URL(article.cover, location.origin).href,
+    mainEntityOfPage: canonical?.href || location.href,
+    inLanguage: document.documentElement.lang,
+  });
+  document.head.append(schema);
   const header = el(
     'p',
     { class: 'eyebrow', itemprop: 'author' },
