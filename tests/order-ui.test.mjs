@@ -220,6 +220,17 @@ test('Отслеживание слушает один заказ, безопа�
     assert.match(context.document.querySelector('.support-messages').textContent, /<img/);
     update({ ...value, status: 'preparing' });
     assert.equal(context.document.querySelector('[aria-current="step"]').textContent, 'Готовится');
+    update({ ...value, status: 'cancelled', cancelReason: '<img src=x onerror=alert(1)>' });
+    assert.match(
+      context.document.querySelector('[data-tracking-root]').textContent,
+      /Причина отмены: <img/,
+    );
+    assert.equal(context.document.querySelector('[data-tracking-root] img'), null);
+    update({ ...value, status: 'delivered', bonusAwarded: 445 });
+    assert.match(
+      context.document.querySelector('[data-tracking-root]').textContent,
+      /начислено баллов: 445/,
+    );
     disconnected(new Error('Permission denied'));
     assert.equal(context.document.querySelector('.order-number'), null);
     assert.equal(context.document.querySelector('.support-messages'), null);

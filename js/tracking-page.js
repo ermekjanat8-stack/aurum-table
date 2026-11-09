@@ -62,8 +62,11 @@ export function initTracking({ service = orderService, auth = authService } = {}
       if (order.status === status) step.setAttribute('aria-current', 'step');
       timeline.append(step);
     }
-    if (order.status === 'cancelled') heading.append(el('h2', {}, t('statusCancelled')));
-    else heading.append(timeline);
+    if (order.status === 'cancelled') {
+      heading.append(el('h2', {}, t('statusCancelled')));
+      if (order.cancelReason)
+        heading.append(el('p', {}, t('trackingCancelReason', { reason: order.cancelReason })));
+    } else heading.append(timeline);
     const address = el('section', { class: 'order-section' });
     address.append(
       el('h2', {}, t('trackingAddress')),
@@ -117,6 +120,8 @@ export function initTracking({ service = orderService, auth = authService } = {}
     }
     if (order.bonusRequested)
       heading.append(el('p', {}, t('trackingBonusRequest', { count: order.bonusRequested })));
+    if (order.status === 'delivered' && order.bonusAwarded > 0)
+      heading.append(el('p', {}, t('trackingBonusAwarded', { count: order.bonusAwarded })));
     details.replaceChildren(heading, address, composition, orderSummary(order));
     if (!mapRoot.children.length && policy)
       mapRoot.append(deliveryMap(policy, { coords: order.courierCoords || order.address.coords }));

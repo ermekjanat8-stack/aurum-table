@@ -267,9 +267,15 @@ export function initCartUI({ store = cartStore, auth = authService } = {}) {
   const authUnsubscribe = auth.observe(
     (session) => {
       profile = session.profile;
+      const staff =
+        profile &&
+        !profile.blocked &&
+        ['admin', 'operator', 'manager', 'courier'].includes(profile.role);
       for (const link of document.querySelectorAll('[data-auth-link]')) {
-        link.textContent = t(session.user ? 'authProfileLink' : 'authLoginLink');
-        link.href = session.profile ? '/account.html' : '/login.html';
+        link.textContent = t(
+          staff ? 'adminOpen' : session.user ? 'authProfileLink' : 'authLoginLink',
+        );
+        link.href = staff ? '/admin/index.html' : session.profile ? '/account.html' : '/login.html';
       }
       void store.syncSession(session).catch(() => update(store.snapshot()));
     },

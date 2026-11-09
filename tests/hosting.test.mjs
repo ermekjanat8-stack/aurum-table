@@ -82,6 +82,7 @@ test('Локальные ссылки HTML, CSS и ES-модулей не вед
     '/checkout.html',
     '/order-tracking.html',
     '/account.html',
+    '/admin/index.html',
   ];
   const checked = new Set();
   while (pending.length) {
@@ -121,6 +122,7 @@ test('Тексты, подписи контролов и alt в HTML имеют 
     '/checkout.html',
     '/order-tracking.html',
     '/account.html',
+    '/admin/index.html',
   ]) {
     const source = await (await fetch(`${origin}${path}`)).text();
     for (const [, key] of source.matchAll(/data-i18n(?:-label|-alt)?="([^"]+)"/g)) {

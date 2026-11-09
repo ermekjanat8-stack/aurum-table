@@ -525,7 +525,12 @@ function renderRestaurant(root, catalog) {
     count.textContent = t('catalogMatched', { count: matches.length });
     nav.replaceChildren();
     sections.replaceChildren();
-    for (const section of SECTIONS) {
+    const categories = (catalog.categories || [])
+      .filter((value) => value.restaurantId === restaurant.id && !value.archived)
+      .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
+    for (const section of categories.length
+      ? [...new Set(categories.map((value) => value.section))]
+      : SECTIONS) {
       const group = matches.filter((dish) => dish.section === section);
       if (!group.length) continue;
       const block = el('section', {

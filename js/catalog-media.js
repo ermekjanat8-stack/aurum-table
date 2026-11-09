@@ -1,8 +1,32 @@
+import { CONFIG } from './config.js';
+
 export function localMediaUrl(value, extensions = ['svg', 'webp', 'jpg', 'jpeg', 'png', 'avif']) {
-  return typeof value === 'string' &&
+  if (typeof value !== 'string') return null;
+  if (
     new RegExp(`^/assets/(?:img|video)/[a-zA-Z0-9_/-]+\\.(?:${extensions.join('|')})$`).test(value)
-    ? value
-    : null;
+  )
+    return value;
+  if (!/^[a-zA-Z0-9_-]{1,50}$/.test(CONFIG.cloudinary.cloudName)) return null;
+  try {
+    const url = new URL(value),
+      extension = url.pathname.split('.').at(-1);
+    if (
+      url.protocol === 'https:' &&
+      url.hostname === 'res.cloudinary.com' &&
+      !url.port &&
+      !url.username &&
+      !url.password &&
+      !url.search &&
+      !url.hash &&
+      url.pathname.startsWith(`/${CONFIG.cloudinary.cloudName}/image/upload/`) &&
+      ['webp', 'jpg', 'jpeg', 'png', 'avif'].includes(extension) &&
+      extensions.includes(extension)
+    )
+      return url.href;
+  } catch {
+    /* Недопустимый URL заменяется локальной иллюстрацией. */
+  }
+  return null;
 }
 
 export function attachVideoCover(container, source, { hero = false } = {}) {

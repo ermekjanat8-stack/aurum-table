@@ -132,6 +132,8 @@ export default {
   statusOnWay: 'В пути',
   statusDelivered: 'Доставлен',
   statusCancelled: 'Отменён',
+  trackingCancelReason: 'Причина отмены: {reason}',
+  trackingBonusAwarded: 'За этот заказ начислено баллов: {count}',
   trackingSupport: 'Связь с персоналом',
   supportMessage: 'Ваше сообщение',
   supportSend: 'Отправить',

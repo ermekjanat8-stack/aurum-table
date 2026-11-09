@@ -78,6 +78,13 @@ export function initAuthPage(service = authService) {
     sessionPanel.replaceChildren();
     sessionPanel.append(el('span', { class: 'eyebrow' }, t('authSessionEyebrow')));
     if (state.profile) {
+      if (
+        ['admin', 'manager', 'operator', 'courier'].includes(state.profile.role) &&
+        !state.profile.blocked
+      )
+        sessionPanel.append(
+          el('a', { href: '/admin/index.html', class: 'btn btn-primary' }, t('adminTitle')),
+        );
       sessionPanel.append(
         el('a', { href: '/account.html', class: 'btn btn-outline' }, t('accountOpen')),
       );

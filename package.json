@@ -15,6 +15,7 @@
     "dev:hosting": "node scripts/emulators.mjs hosting",
     "setup:java": "node scripts/setup-java.mjs",
     "seed": "node scripts/seed-emulator.mjs",
+    "seed:staff": "node scripts/seed-staff.mjs",
     "check:links": "node scripts/check-links.mjs",
     "preemulators": "npm run prepare:hosting",
     "emulators": "node scripts/emulators.mjs all",
@@ -27,6 +28,8 @@
     "test:orders": "node scripts/emulators.mjs orders-test",
     "pretest:account": "npm run prepare:hosting",
     "test:account": "node scripts/emulators.mjs account-test",
+    "pretest:admin": "npm run prepare:hosting",
+    "test:admin": "node scripts/emulators.mjs admin-test",
     "pretest:hosting": "npm run prepare:hosting",
     "test:hosting": "node scripts/emulators.mjs hosting-test",
     "check": "npm run lint && npm run format:check && npm test"

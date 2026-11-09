@@ -9,7 +9,7 @@ service cloud.firestore {
     function bounded() { return request.query.limit != null && request.query.limit <= 50; }
     function ownRestaurant(restaurantId) { return hasRole(['manager']) && profile().restaurantId == restaurantId; }
     function publicRestaurant(restaurantId) { return get(/databases/$(database)/documents/restaurants/$(restaurantId)).data.active == true; }
-    function catalogAccess(data) { return publicRestaurant(data.restaurantId) || ownRestaurant(data.restaurantId) || hasRole(['admin']); }
+    function catalogAccess(data) { return hasRole(['admin']) || publicRestaurant(data.restaurantId) || ownRestaurant(data.restaurantId); }
     function ownRecord(data) { return activeUser() && data.userId == request.auth.uid; }
     function staffRecord(data) { return hasRole(['admin', 'operator']) || ownRestaurant(data.restaurantId); }
     function validName(name) { return name is string && name.size() >= 2 && name.size() <= 80 && !name.matches('.*[\\n\\r\\t].*'); }
@@ -168,13 +168,195 @@ service cloud.firestore {
         && (order.items.size() < 2 || validLineDetails(order.items[1].dishId, data.itemNames[1], data.itemNotes[1]));
     }
     function validLineDetails(dishId, name, note) { return name == get(/databases/$(database)/documents/dishes/$(dishId)).data.name && note is string && note.size() <= 200; }
+    // Журнал неизменяем; каждая служебная запись связана с изменяемым документом.
+    function validAuditLink(operationId,target,action) {
+      let audit=getAfter(/databases/$(database)/documents/auditLog/$(operationId)).data;
+      return operationId is string && operationId.matches('^[a-f0-9-]{36}$') && audit.actorId==request.auth.uid && audit.operationId==operationId && audit.target==target && audit.action==action && audit.createdAt==request.time;
+    }
+    function padded(value) { return value<10 ? '0'+string(value) : string(value); }
+    function currentStatsDay() { let now=request.time+duration.value(5,'h'); return string(now.year())+'-'+padded(now.month())+'-'+padded(now.day()); }
+    function operationOrder(operationId) { return getAfter(/databases/$(database)/documents/auditLog/$(operationId)).data.target.split('/')[1]; }
+    function responsibleOrder(order) { return staffRecord(order) || (hasRole(['courier']) && order.courierId==request.auth.uid); }
+    function transitionRole(order,target) { return staffRecord(order) || (hasRole(['courier']) && order.courierId==request.auth.uid && order.status=='on_way' && target=='delivered'); }
+    function incrementFor(order,dishId) { return (order.items[0].dishId==dishId ? order.items[0].quantity : 0)+(order.items.size()>1 && order.items[1].dishId==dishId ? order.items[1].quantity : 0); }
+    function confirmedLine(line,operationId,details,policy) {
+      let dish=getAfter(/databases/$(database)/documents/dishes/$(line.dishId)).data;
+      return dish.lastOperationId==operationId && dish.updatedAt==request.time && dish.available==true && dish.soldToday<=dish.dailyLimit
+        && line.restaurantId==dish.restaurantId && line.unitPrice==dish.price+(line.optionIndex<0 ? 0 : dish.options[line.optionIndex].price)
+        && (!dish.get('alcohol',false) || (policy.alcoholEnabled==true && details.ageConfirmed==true));
+    }
+    function confirmedRestaurant(group) { let restaurant=get(/databases/$(database)/documents/restaurants/$(group.restaurantId)).data; return restaurant.active==true && group.deliveryFee==restaurant.deliveryFee && group.subtotal>=restaurant.minOrder; }
+    function confirmedStock(data,id) {
+      let details=get(/databases/$(database)/documents/orders/$(id)/details/private).data;
+      let policy=get(/databases/$(database)/documents/settings/ordering).data;
+      return confirmedLine(resource.data.items[0],data.lastOperationId,details,policy)
+        && (resource.data.items.size()<2 || confirmedLine(resource.data.items[1],data.lastOperationId,details,policy))
+        && confirmedRestaurant(resource.data.groups[0]) && (resource.data.groups.size()<2 || confirmedRestaurant(resource.data.groups[1]));
+    }
+    function expectedBonus(order) { let owner=get(/databases/$(database)/documents/users/$(order.userId)).data; return owner.get('closedAt',null) is timestamp ? 0 : int(order.total / 100); }
+    function bonusApplied(data) { let owner=getAfter(/databases/$(database)/documents/users/$(data.userId)).data; let before=get(/databases/$(database)/documents/users/$(data.userId)).data; return data.bonusAwarded==expectedBonus(data) && (data.bonusAwarded==0 || (owner.bonusPoints==before.bonusPoints+data.bonusAwarded && owner.lastOperationId==data.lastOperationId && owner.updatedAt==request.time)); }
+    function validStatsForOrder(data) {
+      let path=/databases/$(database)/documents/stats/$('daily_'+data.statsDay);
+      let old=exists(path) ? get(path).data : {'confirmed':0,'delivered':0,'cancelled':0,'revenue':0,'bonusPoints':0};
+      let next=getAfter(path).data;
+      return next.day==data.statsDay && next.lastOperationId==data.lastOperationId && next.updatedAt==request.time
+        && next.confirmed==old.confirmed+(resource.data.status=='new' && data.status=='preparing' ? 1 : 0)
+        && next.delivered==old.delivered+(data.status=='delivered' ? 1 : 0)
+        && next.cancelled==old.cancelled+(data.status=='cancelled' ? 1 : 0)
+        && next.revenue==old.revenue+(data.status=='delivered' ? data.total : 0)
+        && next.bonusPoints==old.bonusPoints+(data.status=='delivered' ? data.bonusAwarded : 0);
+    }
+    function validStaffTransition(data,id) {
+      let old=resource.data;
+      let changed=data.diff(old).affectedKeys();
+      return transitionRole(old,data.status) && data.updatedAt==request.time && data.statsDay==currentStatsDay()
+        && validAuditLink(data.lastOperationId,'orders/'+id,'order.transition')
+        && getAfter(/databases/$(database)/documents/auditLog/$(data.lastOperationId)).data.fromStatus==old.status
+        && getAfter(/databases/$(database)/documents/auditLog/$(data.lastOperationId)).data.toStatus==data.status
+        && getAfter(/databases/$(database)/documents/auditLog/$(data.lastOperationId)).data.day==data.statsDay
+        && ((old.status=='new' && data.status=='preparing' && changed.hasOnly(['status','statsDay','lastOperationId','updatedAt','confirmedAt']) && data.confirmedAt==request.time && confirmedStock(data,id))
+        || (old.status=='preparing' && data.status=='ready' && changed.hasOnly(['status','statsDay','lastOperationId','updatedAt']))
+        || (old.status=='ready' && data.status=='on_way' && data.courierId is string && changed.hasOnly(['status','statsDay','lastOperationId','updatedAt']))
+        || (old.status=='on_way' && data.status=='delivered' && old.paymentStatus=='paid' && changed.hasOnly(['status','statsDay','lastOperationId','updatedAt','deliveredAt','bonusAwarded']) && data.deliveredAt==request.time && bonusApplied(data))
+        || (old.status in ['new','preparing','ready','on_way'] && data.status=='cancelled' && hasRole(['admin','operator','manager']) && changed.hasOnly(['status','statsDay','lastOperationId','updatedAt','cancelReason']) && shortText(data.cancelReason,3,300)))
+        && validStatsForOrder(data);
+    }
+    function validPayment(data,id) {
+      return hasRole(['admin','operator']) && resource.data.status in ['new','preparing','ready','on_way'] && resource.data.paymentStatus=='unpaid' && data.paymentStatus=='paid'
+        && data.diff(resource.data).affectedKeys().hasOnly(['paymentStatus','lastOperationId','updatedAt']) && data.updatedAt==request.time
+        && get(/databases/$(database)/documents/orders/$(id)/details/private).data.paymentMethod in ['cash','terminal'] && validAuditLink(data.lastOperationId,'orders/'+id,'order.payment');
+    }
+    function validAssignment(data,id) {
+      let courier=get(/databases/$(database)/documents/users/$(data.courierId)).data;
+      return hasRole(['admin','operator']) && resource.data.status in ['new','preparing','ready','on_way'] && courier.role=='courier' && courier.blocked==false
+        && get(/databases/$(database)/documents/staffDirectory/$(data.courierId)).data.active==true && data.courierCoords==null
+        && data.diff(resource.data).affectedKeys().hasOnly(['courierId','courierCoords','lastOperationId','updatedAt']) && data.updatedAt==request.time && validAuditLink(data.lastOperationId,'orders/'+id,'order.assign');
+    }
+    function validCoordinates(data,id) {
+      return resource.data.status=='on_way' && (hasRole(['admin','operator']) || (hasRole(['courier']) && resource.data.courierId==request.auth.uid))
+        && data.diff(resource.data).affectedKeys().hasOnly(['courierCoords','coordsUpdatedAt','lastOperationId','updatedAt']) && data.coordsUpdatedAt==request.time && data.updatedAt==request.time
+        && (resource.data.get('coordsUpdatedAt',null)==null || request.time>=resource.data.coordsUpdatedAt+duration.value(20,'s'))
+        && data.courierCoords is map && data.courierCoords.keys().hasOnly(['lat','lng']) && data.courierCoords.lat is number && data.courierCoords.lng is number
+        && data.courierCoords.lat>=-90 && data.courierCoords.lat<=90 && data.courierCoords.lng>=-180 && data.courierCoords.lng<=180 && validAuditLink(data.lastOperationId,'orders/'+id,'order.coordinates');
+    }
+    function validStockWrite(id,data) {
+      let orderId=operationOrder(data.lastOperationId);
+      let before=get(/databases/$(database)/documents/orders/$(orderId)).data;
+      let after=getAfter(/databases/$(database)/documents/orders/$(orderId)).data;
+      return staffRecord(before) && before.status=='new' && after.status=='preparing' && after.lastOperationId==data.lastOperationId
+        && data.diff(resource.data).affectedKeys().hasOnly(['soldToday','lastOperationId','updatedAt']) && data.updatedAt==request.time
+        && data.soldToday==resource.data.soldToday+incrementFor(before,id) && incrementFor(before,id)>0 && data.soldToday<=data.dailyLimit
+        && validAuditLink(data.lastOperationId,'orders/'+orderId,'order.transition') && getAfter(/databases/$(database)/documents/settings/catalogVersion).data.version==data.lastOperationId;
+    }
+    function validBonusWrite(data) {
+      let orderId=operationOrder(data.lastOperationId);
+      let before=get(/databases/$(database)/documents/orders/$(orderId)).data;
+      let after=getAfter(/databases/$(database)/documents/orders/$(orderId)).data;
+      return responsibleOrder(before) && before.status=='on_way' && after.status=='delivered' && before.paymentStatus=='paid' && before.userId==resource.data.uid
+        && resource.data.get('closedAt',null)==null && after.lastOperationId==data.lastOperationId && after.bonusAwarded==int(before.total / 100)
+        && data.diff(resource.data).affectedKeys().hasOnly(['bonusPoints','lastOperationId','updatedAt']) && data.bonusPoints==resource.data.bonusPoints+after.bonusAwarded && data.updatedAt==request.time
+        && validAuditLink(data.lastOperationId,'orders/'+orderId,'order.transition');
+    }
+    function validBlockWrite(uid,data) { return hasRole(['admin']) && uid!=request.auth.uid && resource.data.role=='customer' && resource.data.get('closedAt',null)==null && data.blocked is bool && data.updatedAt==request.time && data.diff(resource.data).affectedKeys().hasOnly(['blocked','lastOperationId','updatedAt']) && validAuditLink(data.lastOperationId,'users/'+uid,'user.block'); }
+    function validStatsWrite(id,data) {
+      let orderId=operationOrder(data.lastOperationId);
+      let before=get(/databases/$(database)/documents/orders/$(orderId)).data;
+      let after=getAfter(/databases/$(database)/documents/orders/$(orderId)).data;
+      let old=resource==null ? {'confirmed':0,'delivered':0,'cancelled':0,'revenue':0,'bonusPoints':0} : resource.data;
+      return responsibleOrder(before) && before.status!=after.status && after.lastOperationId==data.lastOperationId && id=='daily_'+currentStatsDay() && data.day==currentStatsDay()
+        && data.keys().hasOnly(['day','confirmed','delivered','cancelled','revenue','bonusPoints','lastOperationId','updatedAt']) && data.updatedAt==request.time
+        && data.confirmed==old.confirmed+(before.status=='new' && after.status=='preparing' ? 1 : 0)
+        && data.delivered==old.delivered+(after.status=='delivered' ? 1 : 0) && data.cancelled==old.cancelled+(after.status=='cancelled' ? 1 : 0)
+        && data.revenue==old.revenue+(after.status=='delivered' ? after.total : 0) && data.bonusPoints==old.bonusPoints+(after.status=='delivered' ? after.bonusAwarded : 0)
+        && validAuditLink(data.lastOperationId,'orders/'+orderId,'order.transition');
+    }
+    function validAuditEvent(id,data) {
+      let parts=data.target.split('/');
+      let after=getAfter(/databases/$(database)/documents/$(parts[0])/$(parts[1])).data;
+      return activeUser() && hasRole(['admin','operator','manager','courier']) && id==data.operationId && id.matches('^[a-f0-9-]{36}$') && data.actorId==request.auth.uid && data.createdAt==request.time && parts.size()==2
+        && ((data.action=='order.message' && hasRole(['admin','operator']) && parts[0]=='orders'
+          && data.keys().hasOnly(['actorId','action','target','operationId','createdAt','messageId'])
+          && getAfter(/databases/$(database)/documents/orders/$(parts[1])/messages/$(data.messageId)).data.lastOperationId==id && getAfter(/databases/$(database)/documents/orders/$(parts[1])/messages/$(data.messageId)).data.createdAt==request.time)
+        || (after.lastOperationId==id && after.updatedAt==request.time
+          && ((parts[0]=='orders' && data.action=='order.transition' && data.keys().hasOnly(['actorId','action','target','operationId','createdAt','fromStatus','toStatus','day']))
+          || (parts[0]=='orders' && data.action in ['order.payment','order.assign','order.coordinates'] && data.keys().hasOnly(['actorId','action','target','operationId','createdAt']))
+          || (parts[0]=='users' && data.action=='user.block' && data.keys().hasOnly(['actorId','action','target','operationId','createdAt']))
+          || (parts[0]=='staffDirectory' && data.action=='courier.save' && data.keys().hasOnly(['actorId','action','target','operationId','createdAt']))
+          || (parts[0] in ['restaurants','dishes','categories','chefs','promos','reviews','settings'] && data.action in ['catalog.save','catalog.archive'] && data.keys().hasOnly(['actorId','action','target','operationId','createdAt'])))));
+    }
+    function validVersionWrite(data) {
+      let audit=getAfter(/databases/$(database)/documents/auditLog/$(data.lastOperationId)).data;
+      let parts=audit.target.split('/');
+      let after=getAfter(/databases/$(database)/documents/$(parts[0])/$(parts[1])).data;
+      return data.keys().hasOnly(['version','updatedAt','lastOperationId']) && data.version==data.lastOperationId && data.updatedAt==request.time && after.lastOperationId==data.lastOperationId && after.updatedAt==request.time
+        && ((parts[0] in ['restaurants','dishes','categories','chefs','reviews'] && catalogActor(parts[0],after) && validAuditLink(data.lastOperationId,audit.target,audit.action) && audit.action in ['catalog.save','catalog.archive'])
+        || (parts[0]=='orders' && audit.action=='order.transition' && audit.fromStatus=='new' && audit.toStatus=='preparing' && staffRecord(after) && validAuditLink(data.lastOperationId,audit.target,'order.transition')));
+    }
+// Insert helpers inside /databases/{database}/documents. Core owns matching allow statements.
+// Catalog entity stamp uses shared validAuditLink(opId,target,action).
+function catalogImage(value) {
+  return value is string && value.size() <= 600 && (value.matches('^/assets/(img|icons)/[a-zA-Z0-9_./-]+[.](svg|png|jpg|jpeg|webp|avif)$') || value.matches('^https://res[.]cloudinary[.]com/[a-zA-Z0-9_-]+/image/upload/[a-zA-Z0-9_./,-]+[.](webp|png|jpg|jpeg|avif)$')) && !value.matches('.*[.][.].*');
+}
+function catalogInteger(value,minimum,maximum) { return value is int && value>=minimum && value<=maximum; }
+function catalogText(value,maximum) { return value is string && value.size()<=maximum; }
+function catalogStrings(value,maximum,width) { return value is list && value.size()<=maximum && value.join('').size()<=maximum*width; }
+function catalogOption(value) { return value is map && value.keys().hasOnly(['id','name','price']) && value.id is string && value.id.matches('^[a-zA-Z0-9_-]{1,80}$') && shortText(value.name,1,100) && catalogInteger(value.price,0,1000000); }
+function catalogCourse(value) { return value is map && value.keys().hasOnly(['name','minutes']) && shortText(value.name,1,120) && catalogInteger(value.minutes,0,240); }
+function catalogNutrition(value) { return value is map && value.keys().hasOnly(['kcal','protein','fat','carbs']) && value.kcal is number && value.kcal>=0 && value.kcal<=10000 && value.protein is number && value.protein>=0 && value.protein<=10000 && value.fat is number && value.fat>=0 && value.fat<=10000 && value.carbs is number && value.carbs>=0 && value.carbs<=10000; }
+function catalogStamp(collectionName,id,data) {
+  return data.updatedAt==request.time && data.lastOperationId is string && data.lastOperationId.matches('^[a-f0-9-]{36}$')
+    && (validAuditLink(data.lastOperationId,collectionName+'/'+id,'catalog.save') || validAuditLink(data.lastOperationId,collectionName+'/'+id,'catalog.archive'))
+    && (!(collectionName in ['restaurants','dishes','categories','chefs','reviews']) || (getAfter(/databases/$(database)/documents/settings/catalogVersion).data.version==data.lastOperationId && getAfter(/databases/$(database)/documents/settings/catalogVersion).data.updatedAt==request.time));
+}
+function catalogManager(collectionName,data) { return hasRole(['manager']) && collectionName in ['dishes','categories'] && data.restaurantId==profile().restaurantId; }
+function catalogActor(collectionName,data) { return hasRole(['admin']) || catalogManager(collectionName,data); }
+function catalogParent(data) { return data.restaurantId is string && data.restaurantId.matches('^[a-zA-Z0-9_-]{1,80}$') && exists(/databases/$(database)/documents/restaurants/$(data.restaurantId)); }
+function catalogRestaurant(data,id) {
+  return data.keys().hasOnly(['name','slug','stars','cuisine','priceLevel','deliveryMinutes','deliveryFee','minOrder','rating','ratingCount','yearFounded','starYear','motto','story','district','chefId','cover','coverPublicId','videoCover','gallery','workingHours','acceptsReservations','acceptsChefHome','tablesPerSlot','reservationDepositPercent','active','order','updatedAt','lastOperationId'])
+    && shortText(data.name,2,100) && data.slug==id && catalogInteger(data.stars,1,3) && data.cuisine in ['european','japanese','plant'] && catalogInteger(data.priceLevel,1,3)
+    && catalogInteger(data.deliveryMinutes,10,180) && catalogInteger(data.deliveryFee,0,50000) && catalogInteger(data.minOrder,0,1000000)
+    && data.rating is number && data.rating>=0 && data.rating<=5 && catalogInteger(data.ratingCount,0,100000000)
+    && catalogInteger(data.yearFounded,1900,2100) && catalogInteger(data.starYear,1900,2100) && catalogText(data.motto,200) && catalogText(data.story,4000) && catalogText(data.district,100) && catalogText(data.chefId,80)
+    && catalogImage(data.cover) && catalogText(data.get('coverPublicId',''),200) && (data.videoCover==null || (data.videoCover is string && data.videoCover.matches('^/assets/video/[a-zA-Z0-9_/-]+[.](webm|mp4)$')))
+    && catalogStrings(data.gallery,12,600) && data.workingHours is map && data.workingHours.keys().hasOnly(['open','close']) && data.workingHours.open.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$') && data.workingHours.close.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$') && data.workingHours.open<data.workingHours.close
+    && data.acceptsReservations is bool && data.acceptsChefHome is bool && catalogInteger(data.tablesPerSlot,0,100) && catalogInteger(data.reservationDepositPercent,0,100) && data.active is bool && catalogInteger(data.order,0,10000);
+}
+function catalogDish(data) {
+  return data.keys().hasOnly(['restaurantId','section','name','description','price','weight','ingredients','finish','allergens','dietary','seasons','isSignature','isTastingMenu','alcohol','image','imagePublicId','nutrition','cookTime','options','courses','pairingWineIds','pairingNotes','tags','available','dailyLimit','soldToday','rating','ratingCount','order','createdAt','updatedAt','lastOperationId'])
+    && catalogParent(data) && data.section in ['appetizers','mains','desserts','tasting'] && shortText(data.name,2,100) && catalogText(data.description,2000)
+    && catalogInteger(data.price,1,1000000) && catalogInteger(data.weight,1,10000) && catalogStrings(data.ingredients,30,120) && catalogText(data.finish,1000)
+    && data.allergens is list && data.allergens.size()<=9 && data.allergens.hasOnly(['gluten','nuts','peanuts','milk','eggs','fish','shellfish','soy','sesame'])
+    && data.dietary is list && data.dietary.size()<=5 && data.dietary.hasOnly(['vegan','vegetarian','halal','glutenFree','lactoseFree'])
+    && data.seasons is list && data.seasons.size()<=4 && data.seasons.hasOnly(['winter','spring','summer','autumn'])
+    && data.isSignature is bool && data.isTastingMenu is bool && data.get('alcohol',false) is bool && catalogImage(data.image) && catalogText(data.get('imagePublicId',''),200)
+    && catalogNutrition(data.nutrition) && catalogInteger(data.cookTime,1,180)
+    && data.options is list && data.options.size()<=3 && (data.options.size()<1 || catalogOption(data.options[0])) && (data.options.size()<2 || catalogOption(data.options[1])) && (data.options.size()<3 || catalogOption(data.options[2]))
+    && data.courses is list && data.courses.size()<=9 && (data.courses.size()<1 || catalogCourse(data.courses[0])) && (data.courses.size()<2 || catalogCourse(data.courses[1])) && (data.courses.size()<3 || catalogCourse(data.courses[2])) && (data.courses.size()<4 || catalogCourse(data.courses[3])) && (data.courses.size()<5 || catalogCourse(data.courses[4])) && (data.courses.size()<6 || catalogCourse(data.courses[5])) && (data.courses.size()<7 || catalogCourse(data.courses[6])) && (data.courses.size()<8 || catalogCourse(data.courses[7])) && (data.courses.size()<9 || catalogCourse(data.courses[8]))
+    && catalogStrings(data.pairingWineIds,10,80) && catalogText(data.pairingNotes,1000) && catalogStrings(data.tags,12,40) && data.available is bool
+    && catalogInteger(data.dailyLimit,0,10000) && catalogInteger(data.soldToday,0,10000) && data.soldToday<=data.dailyLimit && data.rating is number && data.rating>=0 && data.rating<=5 && catalogInteger(data.ratingCount,0,100000000) && catalogInteger(data.order,0,10000) && catalogText(data.createdAt,40);
+}
+function catalogCategory(data) { return data.keys().hasOnly(['restaurantId','section','order','archived','updatedAt','lastOperationId']) && catalogParent(data) && data.section in ['appetizers','mains','desserts','tasting'] && catalogInteger(data.order,0,10000) && data.archived is bool; }
+function catalogChef(data) { return data.keys().hasOnly(['restaurantId','name','bio','quotes','photo','photoPublicId','awards','gallery','signatureDishIds','archived','updatedAt','lastOperationId']) && catalogParent(data) && shortText(data.name,2,100) && catalogText(data.bio,4000) && catalogStrings(data.quotes,10,500) && catalogImage(data.photo) && catalogText(data.get('photoPublicId',''),200) && catalogStrings(data.awards,20,200) && catalogStrings(data.gallery,12,600) && catalogStrings(data.signatureDishIds,12,80) && data.archived is bool; }
+function catalogPromo(data,id) { return id.matches('^[A-Z0-9]{3,20}$') && data.keys().hasOnly(['active','percent','maxDiscount','minSubtotal','limitPerUser','startsAt','expiresAt','updatedAt','lastOperationId']) && data.active is bool && catalogInteger(data.percent,1,50) && catalogInteger(data.maxDiscount,0,1000000) && catalogInteger(data.minSubtotal,0,1000000) && data.limitPerUser==1 && data.startsAt is timestamp && data.expiresAt is timestamp && data.startsAt<data.expiresAt; }
+function catalogOrdering(data) {
+  return data.keys().hasOnly(['zone','center','utcOffsetMinutes','openMinute','closeMinute','preorderDays','slotMinutes','candlePrice','alcoholEnabled','paymentMethods','updatedAt','lastOperationId'])
+    && data.zone is map && data.zone.keys().hasOnly(['south','north','west','east']) && data.zone.south is number && data.zone.north is number && data.zone.west is number && data.zone.east is number && data.zone.south>=-90 && data.zone.north<=90 && data.zone.west>=-180 && data.zone.east<=180 && data.zone.south<data.zone.north && data.zone.west<data.zone.east
+    && data.center is map && data.center.keys().hasOnly(['lat','lng']) && data.center.lat is number && data.center.lng is number && data.center.lat>=data.zone.south && data.center.lat<=data.zone.north && data.center.lng>=data.zone.west && data.center.lng<=data.zone.east
+    && data.utcOffsetMinutes==300 && data.preorderDays==14 && data.slotMinutes==60 && catalogInteger(data.openMinute,0,1380) && catalogInteger(data.closeMinute,60,1440) && data.openMinute%60==0 && data.closeMinute%60==0 && data.openMinute<data.closeMinute && catalogInteger(data.candlePrice,0,50000) && data.alcoholEnabled is bool && data.paymentMethods is list && data.paymentMethods.size()>=1 && data.paymentMethods.size()<=2 && data.paymentMethods.hasOnly(['cash','terminal']);
+}
+
     match /carts/{uid} {
       allow get: if own(uid) && activeUser();
       allow create, update: if own(uid) && activeUser() && request.resource.data.keys().hasOnly(['items', 'updatedAt']) && validCart(request.resource.data.items) && request.resource.data.updatedAt == request.time;
       allow delete: if closingOwner(uid);
       allow list: if false;
     }
-    match /promos/{code} { allow get: if resource.data.active == true; allow list, write: if false; }
+    match /promos/{code} {
+      allow get: if resource.data.active == true || hasRole(['admin']);
+      allow list: if hasRole(['admin']) && bounded();
+      allow create,update: if hasRole(['admin']) && catalogPromo(request.resource.data,code) && catalogStamp('promos',code,request.resource.data);
+      allow delete: if false;
+    }
     match /promoRedemptions/{id} {
       allow get: if activeUser() && (!exists(/databases/$(database)/documents/promoRedemptions/$(id)) || resource.data.userId == request.auth.uid);
       allow create: if activeUser() && id == request.auth.uid + '_' + request.resource.data.promoCode
@@ -189,17 +371,34 @@ service cloud.firestore {
       allow get: if own(uid) || hasRole(['admin']);
       allow list: if hasRole(['admin']) && bounded();
       allow create: if validNewProfile(uid, request.resource.data);
-      allow update: if editOwnProfile(uid, request.resource.data) || closeOwnProfile(uid, request.resource.data);
+      allow update: if editOwnProfile(uid, request.resource.data) || closeOwnProfile(uid, request.resource.data) || validBonusWrite(request.resource.data) || validBlockWrite(uid,request.resource.data);
       allow delete: if false;
     }
     match /restaurants/{id} {
       allow get: if resource.data.active == true || ownRestaurant(id) || hasRole(['admin']);
       allow list: if bounded() && (resource.data.active == true || ownRestaurant(id) || hasRole(['admin']));
-      allow write: if false;
+      allow create: if hasRole(['admin']) && catalogRestaurant(request.resource.data,id) && catalogStamp('restaurants',id,request.resource.data);
+      allow update: if hasRole(['admin']) && catalogRestaurant(request.resource.data,id) && request.resource.data.rating==resource.data.rating && request.resource.data.ratingCount==resource.data.ratingCount && catalogStamp('restaurants',id,request.resource.data);
+      allow delete: if false;
     }
     match /{collectionName}/{id} {
-      allow get: if collectionName in ['dishes', 'categories', 'chefs'] && catalogAccess(resource.data);
+      allow get: if collectionName in ['dishes', 'categories', 'chefs'] && (hasRole(['admin']) || (hasRole(['manager']) && !exists(/databases/$(database)/documents/$(collectionName)/$(id))) || catalogAccess(resource.data));
       allow list: if collectionName in ['dishes', 'categories', 'chefs'] && bounded() && catalogAccess(resource.data);
+    }
+    match /dishes/{id} {
+      allow create: if catalogActor('dishes',request.resource.data) && catalogDish(request.resource.data) && request.resource.data.soldToday==0 && catalogStamp('dishes',id,request.resource.data);
+      allow update: if validStockWrite(id,request.resource.data) || (catalogActor('dishes',request.resource.data) && catalogDish(request.resource.data) && request.resource.data.restaurantId==resource.data.restaurantId && request.resource.data.soldToday==resource.data.soldToday && request.resource.data.rating==resource.data.rating && request.resource.data.ratingCount==resource.data.ratingCount && request.resource.data.createdAt==resource.data.createdAt && catalogStamp('dishes',id,request.resource.data));
+      allow delete: if false;
+    }
+    match /categories/{id} {
+      allow create: if catalogActor('categories',request.resource.data) && catalogCategory(request.resource.data) && id==request.resource.data.restaurantId+'-'+request.resource.data.section && catalogStamp('categories',id,request.resource.data);
+      allow update: if catalogActor('categories',request.resource.data) && catalogCategory(request.resource.data) && id==request.resource.data.restaurantId+'-'+request.resource.data.section && request.resource.data.restaurantId==resource.data.restaurantId && catalogStamp('categories',id,request.resource.data);
+      allow delete: if false;
+    }
+    match /chefs/{id} {
+      allow create: if hasRole(['admin']) && catalogChef(request.resource.data) && catalogStamp('chefs',id,request.resource.data);
+      allow update: if hasRole(['admin']) && catalogChef(request.resource.data) && request.resource.data.restaurantId==resource.data.restaurantId && catalogStamp('chefs',id,request.resource.data);
+      allow delete: if false;
     }
     match /wines/{id} {
       allow get: if resource.data.available == true || hasRole(['admin']);
@@ -214,14 +413,20 @@ service cloud.firestore {
     match /reviews/{id} {
       allow get: if resource.data.approved == true || ownRecord(resource.data) || hasRole(['admin']);
       allow list: if bounded() && (resource.data.approved == true || ownRecord(resource.data) || hasRole(['admin']));
-      allow write: if false;
+      allow update: if hasRole(['admin']) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['approved','lastOperationId','updatedAt']) && request.resource.data.approved is bool && catalogStamp('reviews',id,request.resource.data);
+      allow create,delete: if false;
     }
-    match /settings/{id} { allow get: if id in ['catalogVersion', 'ordering']; allow list, write: if false; }
+    match /settings/{id} {
+      allow get: if id in ['catalogVersion', 'ordering'];
+      allow create,update: if (id=='catalogVersion' && validVersionWrite(request.resource.data)) || (id=='ordering' && hasRole(['admin']) && catalogOrdering(request.resource.data) && catalogStamp('settings',id,request.resource.data));
+      allow list,delete: if false;
+    }
     match /orders/{id} {
       allow get: if (activeUser() && !exists(/databases/$(database)/documents/orders/$(id))) || ownRecord(resource.data) || staffRecord(resource.data) || (hasRole(['courier']) && resource.data.courierId == request.auth.uid) || closingOwner(resource.data.userId);
       allow list: if bounded() && (ownRecord(resource.data) || staffRecord(resource.data) || (hasRole(['courier']) && resource.data.courierId == request.auth.uid) || closingOwner(resource.data.userId));
       allow create: if validOrder(request.resource.data, id);
-      allow update, delete: if false;
+      allow update: if validStaffTransition(request.resource.data,id) || validPayment(request.resource.data,id) || validAssignment(request.resource.data,id) || validCoordinates(request.resource.data,id);
+      allow delete: if false;
       match /details/{key} {
         function orderData() { return get(/databases/$(database)/documents/orders/$(id)).data; }
         allow get: if key == 'private' && (ownRecord(orderData()) || staffRecord(orderData()) || (hasRole(['courier']) && orderData().courierId == request.auth.uid) || closingOwner(orderData().userId));
@@ -238,9 +443,10 @@ service cloud.firestore {
         function participant() { return ownRecord(order()) || hasRole(['admin', 'operator']) || closingOwner(order().userId); }
         allow get: if participant();
         allow list: if participant() && bounded();
-        allow create: if activeUser() && participant() && request.resource.data.keys().hasOnly(['userId', 'senderType', 'text', 'createdAt'])
-          && request.resource.data.userId == request.auth.uid && shortText(request.resource.data.text, 1, 1000)
-          && request.resource.data.senderType == (order().userId == request.auth.uid ? 'customer' : 'staff') && request.resource.data.createdAt == request.time;
+        allow create: if activeUser() && participant() && request.resource.data.userId == request.auth.uid && shortText(request.resource.data.text, 1, 1000) && request.resource.data.createdAt == request.time
+          && ((order().userId==request.auth.uid && request.resource.data.keys().hasOnly(['userId','senderType','text','createdAt']) && request.resource.data.senderType=='customer')
+          || (hasRole(['admin','operator']) && request.resource.data.keys().hasOnly(['userId','senderType','text','createdAt','lastOperationId']) && request.resource.data.senderType=='staff'
+          && validAuditLink(request.resource.data.lastOperationId,'orders/'+id,'order.message') && getAfter(/databases/$(database)/documents/auditLog/$(request.resource.data.lastOperationId)).data.messageId==messageId));
         allow delete: if closingOwner(order().userId);
         allow update: if false;
       }
@@ -268,8 +474,14 @@ service cloud.firestore {
       allow get: if activeUser() && hash.matches('^[a-f0-9]{64}$');
       allow list, write: if false;
     }
-    match /stats/{id} { allow get: if hasRole(['admin']); allow list, write: if false; }
-    match /auditLog/{id} { allow get: if hasRole(['admin']); allow list: if hasRole(['admin']) && bounded(); allow write: if false; }
+    match /staffDirectory/{id} {
+      allow get: if hasRole(['admin','operator']) || own(id);
+      allow list: if hasRole(['admin','operator']) && bounded();
+      allow create,update: if hasRole(['admin']) && request.resource.data.keys().hasOnly(['uid','name','phone','active','lastOperationId','updatedAt']) && request.resource.data.uid==id && validName(request.resource.data.name) && validPhone(request.resource.data.phone) && request.resource.data.active is bool && get(/databases/$(database)/documents/users/$(id)).data.role=='courier' && request.resource.data.updatedAt==request.time && validAuditLink(request.resource.data.lastOperationId,'staffDirectory/'+id,'courier.save');
+      allow delete: if false;
+    }
+    match /stats/{id} { allow get: if hasRole(['admin']); allow list: if hasRole(['admin']) && bounded(); allow create,update: if validStatsWrite(id,request.resource.data); allow delete: if false; }
+    match /auditLog/{id} { allow get: if hasRole(['admin']); allow list: if hasRole(['admin']) && bounded(); allow create: if validAuditEvent(id,request.resource.data); allow update,delete: if false; }
     match /{document=**} { allow read, write: if false; }
   }
 }

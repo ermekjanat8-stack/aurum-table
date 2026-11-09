@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { doc, setDoc } from 'firebase/firestore';
-import { restaurants, dishes, chefs, seedDocuments } from '../seed/seed-data.js';
+import { restaurants, dishes, chefs, categories, seedDocuments } from '../seed/seed-data.js';
 import { seedEmulator, assertSeedTarget } from '../scripts/seed-emulator.mjs';
 import {
   createCatalogRepository,
@@ -13,7 +13,7 @@ import {
 import { CONFIG } from '../js/config.js';
 import { newClient, projectId, firestoreHost } from './emulator-helpers.mjs';
 
-const data = { restaurants, dishes, chefs };
+const data = { restaurants, dishes, chefs, categories };
 const memory = () => {
   const map = new Map();
   return {
@@ -86,9 +86,9 @@ test('Кэш проверяет версию, TTL и область проект
   const repository = createCatalogRepository({ source, storage: () => storage, now: () => clock });
   const first = await repository.load();
   assert.equal(first.cached, false);
-  assert.equal(pages, 7);
+  assert.equal(pages, 10);
   await repository.load();
-  assert.equal(pages, 7);
+  assert.equal(pages, 10);
   assert.equal(versions, 2);
   offline = true;
   assert.equal((await repository.load()).offline, true);
@@ -96,7 +96,7 @@ test('Кэш проверяет версию, TTL и область проект
   await assert.rejects(repository.load(), /Offline/);
   offline = false;
   await repository.load();
-  assert.equal(pages, 14);
+  assert.equal(pages, 20);
   version = '2';
   failPages = true;
   await assert.rejects(repository.load(), /Failed/);
@@ -105,10 +105,10 @@ test('Кэш проверяет версию, TTL и область проект
   offline = false;
   failPages = false;
   await repository.load();
-  assert.equal(pages, 22);
+  assert.equal(pages, 31);
   source.scope = async () => 'another-project';
   await repository.load();
-  assert.equal(pages, 29);
+  assert.equal(pages, 41);
 });
 
 test('Запросы ограничены курсором и бюджетом; отказ localStorage не мешает каталогу', async () => {

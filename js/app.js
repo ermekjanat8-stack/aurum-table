@@ -18,6 +18,7 @@ const titles = {
   checkout: 'checkoutTitle',
   tracking: 'trackingTitle',
   account: 'accountTitle',
+  admin: 'adminTitle',
 };
 document.title = `${CONFIG.brandName} — ${t(titles[document.body.dataset.page] || 'homeTitle')}`;
 initCursor();
@@ -101,5 +102,7 @@ if (document.body.dataset.page === 'tracking')
   import('./tracking-page.js').then(({ initTracking }) => initTracking());
 if (document.body.dataset.page === 'account')
   import('./account-page.js').then(({ initAccountPage }) => initAccountPage());
+if (document.body.dataset.page === 'admin')
+  import('./admin/page.js').then(({ initAdminPage }) => initAdminPage());
 if (['home', 'restaurants', 'restaurant', 'cart'].includes(document.body.dataset.page))
   import('./favorites-ui.js').then(({ initFavorites }) => initFavorites());

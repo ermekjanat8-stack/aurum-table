@@ -146,7 +146,7 @@ export function createFirestoreCatalogSource(getContext = getFirebase) {
 function validCatalog(value) {
   return (
     value &&
-    ['restaurants', 'dishes', 'chefs'].every(
+    ['restaurants', 'dishes', 'chefs', 'categories'].every(
       (key) =>
         Array.isArray(value[key]) &&
         value[key].every((item) => item && typeof item.id === 'string'),
@@ -202,7 +202,7 @@ export function createCatalogRepository({
         /* Отказ хранилища не возвращает старую версию в текущую сессию. */
       }
     }
-    const data = { restaurants: [], dishes: [], chefs: [], truncated: false };
+    const data = { restaurants: [], dishes: [], chefs: [], categories: [], truncated: false };
     let remaining = maxDocuments;
     async function read(collection, restaurantId) {
       let cursor = null;
@@ -229,7 +229,20 @@ export function createCatalogRepository({
     for (const restaurant of data.restaurants) {
       await read('dishes', restaurant.id);
       await read('chefs', restaurant.id);
+      await read('categories', restaurant.id);
     }
+    // Архив раздела скрывает его блюда во всех подборках, не меняя складские документы.
+    data.dishes = data.dishes.filter((dish) => {
+      const categories = data.categories.filter(
+        (value) => value.restaurantId === dish.restaurantId,
+      );
+      return (
+        !categories.length ||
+        categories.some((value) => !value.archived && value.section === dish.section)
+      );
+    });
+    data.chefs = data.chefs.filter((chef) => !chef.archived);
+    data.categories = data.categories.filter((value) => !value.archived);
     for (const collection of ['restaurants', 'dishes'])
       data[collection].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
     // Частичный снимок не попадает в постоянный кэш.
