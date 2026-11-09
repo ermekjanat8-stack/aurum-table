@@ -235,6 +235,13 @@ function initTabs() {
 function initReveals() {
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const targets = document.querySelectorAll('[data-reveal], michelin-stars');
+  const revealIndices = new Map();
+  for (const target of document.querySelectorAll('[data-reveal]')) {
+    const parent = target.parentElement;
+    const index = revealIndices.get(parent) || 0;
+    target.classList.add(`reveal-delay-${Math.min(index, 5)}`);
+    revealIndices.set(parent, index + 1);
+  }
   if (!('IntersectionObserver' in window) || motion.matches) {
     targets.forEach((target) => target.classList.add('is-visible'));
     return;

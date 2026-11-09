@@ -23,6 +23,59 @@
     transform: translateY(-6px);
   }
 }
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes orbital-revolve {
+  to {
+    transform: rotate(420deg);
+  }
+}
+@keyframes dialog-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes drawer-arrive {
+  from {
+    opacity: 0.6;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes toast-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes veil-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
 @keyframes shimmer {
   to {
     background-position: -200% 0;
@@ -49,14 +102,34 @@
 }
 .motion-ready [data-reveal] {
   opacity: 0;
-  transform: translateY(24px);
+  transform: translate3d(0, 24px, 0);
   transition:
     opacity var(--dur-3) var(--ease),
-    transform var(--dur-3) var(--ease);
+    transform var(--dur-3) var(--ease),
+    filter var(--dur-3) var(--ease);
+  filter: blur(3px);
+  will-change: opacity, transform;
+}
+.motion-ready [data-reveal].reveal-delay-1 {
+  transition-delay: 80ms;
+}
+.motion-ready [data-reveal].reveal-delay-2 {
+  transition-delay: 160ms;
+}
+.motion-ready [data-reveal].reveal-delay-3 {
+  transition-delay: 240ms;
+}
+.motion-ready [data-reveal].reveal-delay-4 {
+  transition-delay: 320ms;
+}
+.motion-ready [data-reveal].reveal-delay-5 {
+  transition-delay: 400ms;
 }
 .motion-ready [data-reveal].is-visible {
   opacity: 1;
   transform: none;
+  filter: none;
+  will-change: auto;
 }
 .title-mask {
   display: block;
@@ -168,6 +241,94 @@
 .page-transition.is-leaving::after {
   transform: scaleX(1);
 }
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+  .hero-content > .eyebrow {
+    animation: hero-rise 720ms var(--ease) 70ms both;
+  }
+  .hero h1 .title-mask > span {
+    animation-delay: 140ms;
+  }
+  .hero-description {
+    animation: hero-rise 760ms var(--ease) 290ms both;
+  }
+  .hero-actions {
+    animation: hero-rise 760ms var(--ease) 390ms both;
+  }
+  .hero-index,
+  .hero-caption {
+    animation: hero-rise 760ms var(--ease) 500ms both;
+  }
+  .orbital::after {
+    transform-origin: center;
+    animation: orbital-revolve 48s linear infinite;
+  }
+  .btn:not(:disabled) {
+    transition:
+      color var(--dur-1),
+      border-color var(--dur-1),
+      background-position var(--dur-2) var(--ease),
+      transform 240ms var(--ease),
+      box-shadow 240ms var(--ease);
+  }
+  .btn:not(:disabled):active {
+    transform: translateY(0) scale(0.98);
+    box-shadow: none;
+  }
+  .restaurant-card,
+  .dish-card,
+  .frame {
+    transition:
+      transform 420ms var(--ease),
+      border-color 300ms ease,
+      box-shadow 420ms var(--ease);
+  }
+  .catalog-cover img,
+  .dish-cover img,
+  .art-deco img {
+    transition:
+      transform 900ms var(--ease),
+      opacity 500ms ease;
+  }
+  dialog[open] {
+    animation: dialog-arrive 320ms var(--ease) both;
+  }
+  dialog[open]::backdrop {
+    animation: veil-in 280ms ease both;
+  }
+  dialog.drawer[open] {
+    animation: drawer-arrive 380ms var(--ease) both;
+  }
+  .toast {
+    animation: toast-arrive 360ms var(--ease) both;
+  }
+  @media (hover: hover) {
+    .btn:not(:disabled):hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgb(201 165 92 / 12%);
+    }
+    .restaurant-card:hover,
+    .dish-card:hover,
+    .frame:hover {
+      transform: translateY(-5px);
+      border-color: rgb(201 165 92 / 65%);
+      box-shadow:
+        0 20px 48px rgb(0 0 0 / 38%),
+        0 0 28px rgb(201 165 92 / 5%);
+    }
+    .restaurant-card:hover .catalog-cover img,
+    .dish-card:hover .dish-cover img {
+      transform: scale(1.045);
+    }
+  }
+  @media (max-width: 680px) {
+    .site-nav.is-open {
+      animation: hero-rise 220ms var(--ease) both;
+    }
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -184,6 +345,15 @@
   .motion-ready [data-reveal] {
     opacity: 1;
     transform: none;
+    filter: none;
+    will-change: auto;
+  }
+  .motion-ready [data-reveal].reveal-delay-1,
+  .motion-ready [data-reveal].reveal-delay-2,
+  .motion-ready [data-reveal].reveal-delay-3,
+  .motion-ready [data-reveal].reveal-delay-4,
+  .motion-ready [data-reveal].reveal-delay-5 {
+    transition-delay: 0ms;
   }
   michelin-stars span {
     opacity: 1;
