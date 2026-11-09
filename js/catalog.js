@@ -14,7 +14,17 @@ export const ALLERGENS = [
   'sesame',
 ];
 export const SECTIONS = ['appetizers', 'mains', 'desserts', 'tasting'];
-export const CUISINES = ['european', 'japanese', 'plant'];
+export const CUISINES = [
+  'european',
+  'japanese',
+  'plant',
+  'kazakh',
+  'french',
+  'italian',
+  'steppe',
+  'persian',
+  'bistro',
+];
 export const isDishAvailable = (dish) =>
   dish.available &&
   Number.isInteger(dish.dailyLimit) &&

@@ -13,10 +13,14 @@ import messages from '../js/i18n/ru.js';
 import fieldMessages from '../js/i18n/admin-fields-ru.js';
 
 test('Редакторы совместимы со всеми документами демо и имеют русские подписи', () => {
-  for (const item of seedDocuments().filter((item) => item.path !== 'settings/catalogVersion')) {
+  for (const item of seedDocuments().filter((item) => {
+    const [collection] = item.path.split('/');
+    return item.path !== 'settings/catalogVersion' && !['wines', 'reviews'].includes(collection);
+  })) {
     const [collection, id] = item.path.split('/');
     assert.doesNotThrow(() => normalizeCatalogRecord(collection, id, item.data), item.path);
   }
+  assert.equal(seedDocuments().filter((item) => item.path.startsWith('wines/')).length, 13);
   for (const fields of Object.values(EDITOR_FIELDS))
     for (const field of fields) {
       assert.ok(fieldMessages[field.labelKey], field.labelKey);

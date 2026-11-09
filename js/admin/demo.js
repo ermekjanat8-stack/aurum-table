@@ -27,7 +27,10 @@ export async function seedDemo({
   const profile = await dbSdk.getDocFromServer(dbSdk.doc(db, 'users', auth.currentUser.uid));
   if (!profile.exists() || profile.data().role !== 'admin' || profile.data().blocked)
     throw Object.assign(new Error('Admin required'), { code: 'admin/permission' });
-  const entries = seedDocuments().filter(({ path }) => path !== 'settings/catalogVersion');
+  const entries = seedDocuments().filter(({ path }) => {
+    const [collection] = path.split('/');
+    return path !== 'settings/catalogVersion' && !['wines', 'reviews'].includes(collection);
+  });
   if (entries.length > CONFIG.catalog.seedDocumentLimit) throw new Error('Demo budget exceeded');
   let count = 0,
     skipped = 0;

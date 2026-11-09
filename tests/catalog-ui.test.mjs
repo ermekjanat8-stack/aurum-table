@@ -73,12 +73,12 @@ test('Каталог восстанавливает фильтры URL, обно
   try {
     await context.ready;
     const document = context.document;
-    assert.equal(document.querySelectorAll('.restaurant-card').length, 1);
+    assert.equal(document.querySelectorAll('.restaurant-card').length, 4);
     assert.match(document.querySelector('.restaurant-card h3').textContent, /Kintsugi/);
     document.querySelector('form').reset();
-    assert.equal(document.querySelectorAll('.restaurant-card').length, 3);
+    assert.equal(document.querySelectorAll('.restaurant-card').length, 6);
     await flush();
-    assert.equal(document.querySelectorAll('.restaurant-card').length, 3);
+    assert.equal(document.querySelectorAll('.restaurant-card').length, 6);
     const input = document.querySelector('[role="combobox"]');
     input.value = 'вагю';
     input.dispatchEvent(new context.dom.window.Event('input', { bubbles: true }));
@@ -98,7 +98,7 @@ test('Каталог восстанавливает фильтры URL, обно
     assert.equal(document.querySelectorAll('.restaurant-card').length, 0);
     document.querySelector('.catalog-state button').click();
     await flush();
-    assert.equal(document.querySelectorAll('.restaurant-card').length, 3);
+    assert.equal(document.querySelectorAll('.restaurant-card').length, 6);
   } finally {
     context.cleanup();
   }
@@ -169,7 +169,7 @@ test('Скелетон снимается после ответа; ошибка 
     assert.ok(context.document.querySelector('.catalog-state button'));
     context.document.querySelector('.catalog-state button').click();
     await flush();
-    assert.equal(context.document.querySelectorAll('.restaurant-card').length, 3);
+    assert.equal(context.document.querySelectorAll('.restaurant-card').length, 6);
     assert.equal(
       context.document.querySelector('[data-catalog-root]').hasAttribute('aria-busy'),
       false,

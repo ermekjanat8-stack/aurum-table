@@ -1,5 +1,6 @@
 import { pathToFileURL } from 'node:url';
 import { CONFIG } from '../js/config.js';
+import { seedStaff } from './seed-staff.mjs';
 import { seedDocuments } from '../seed/seed-data.js';
 
 export function assertSeedTarget(projectId, host) {
@@ -34,32 +35,25 @@ export async function seedEmulator({
   const root = `http://${host}/v1/projects/${projectId}/databases/(default)/documents`;
   // Специальный токен owner принимает только локальный эмулятор; облачные адреса запрещены выше.
   const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer owner' };
-  let catalogExists = false;
-  if (!overwrite) {
-    const existing = await fetch(`${root}/settings/catalogVersion`, {
-      headers,
-      signal: AbortSignal.timeout(10000),
-    });
-    catalogExists = existing.ok;
-    if (!existing.ok && existing.status !== 404)
-      throw new Error(`Seed version check failed: ${existing.status}`);
-  }
   let documents = seedDocuments();
-  if (catalogExists) {
-    const additions = [];
-    for (const item of documents.filter(
-      (item) =>
-        ['settings/ordering', 'promos/FIRST10'].includes(item.path) ||
-        item.path.startsWith('articles/'),
-    )) {
-      const current = await fetch(`${root}/${item.path}`, {
-        headers,
-        signal: AbortSignal.timeout(10000),
-      });
-      if (current.status === 404) additions.push(item);
-      else if (!current.ok) throw new Error(`Seed migration failed: ${current.status}`);
+  if (!overwrite) {
+    const missing = [];
+    for (let offset = 0; offset < documents.length; offset += 20) {
+      const batch = documents.slice(offset, offset + 20);
+      const results = await Promise.all(
+        batch.map(async (item) => {
+          const response = await fetch(`${root}/${item.path}`, {
+            headers,
+            signal: AbortSignal.timeout(10000),
+          });
+          if (response.status === 404) return item;
+          if (!response.ok) throw new Error(`Seed migration failed: ${response.status}`);
+          return null;
+        }),
+      );
+      missing.push(...results.filter(Boolean));
     }
-    documents = additions;
+    documents = missing;
   }
   if (!documents.length) return { skipped: true, count: 0 };
   if (documents.length > CONFIG.catalog.seedDocumentLimit)
@@ -92,6 +86,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       : `Seed: ${result.count} demo documents written to loopback.`,
   );
   if (process.argv.includes('--serve')) {
+    const staff = await seedStaff();
+    console.log(
+      `Local demo staff: ${staff.filter((value) => value.created).length} created, ${staff.filter((value) => !value.created).length} existing.`,
+    );
     console.log(
       `Open http://${CONFIG.emulators.host}:${CONFIG.emulators.hostingPort} — Ctrl+C to stop.`,
     );

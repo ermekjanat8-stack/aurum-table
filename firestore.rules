@@ -420,7 +420,7 @@ function catalogActor(collectionName,data) { return hasRole(['admin']) || catalo
 function catalogParent(data) { return data.restaurantId is string && data.restaurantId.matches('^[a-zA-Z0-9_-]{1,80}$') && exists(/databases/$(database)/documents/restaurants/$(data.restaurantId)); }
 function catalogRestaurant(data,id) {
   return data.keys().hasOnly(['name','slug','stars','cuisine','priceLevel','deliveryMinutes','deliveryFee','minOrder','rating','ratingCount','yearFounded','starYear','motto','story','district','chefId','cover','coverPublicId','videoCover','gallery','workingHours','acceptsReservations','acceptsChefHome','tablesPerSlot','reservationDepositPercent','active','order','updatedAt','lastOperationId'])
-    && shortText(data.name,2,100) && data.slug==id && catalogInteger(data.stars,1,3) && data.cuisine in ['european','japanese','plant'] && catalogInteger(data.priceLevel,1,3)
+    && shortText(data.name,2,100) && data.slug==id && catalogInteger(data.stars,1,3) && data.cuisine in ['european','japanese','plant','kazakh','french','italian','steppe','persian','bistro'] && catalogInteger(data.priceLevel,1,3)
     && catalogInteger(data.deliveryMinutes,10,180) && catalogInteger(data.deliveryFee,0,50000) && catalogInteger(data.minOrder,0,1000000)
     && data.rating is number && data.rating>=0 && data.rating<=5 && catalogInteger(data.ratingCount,0,100000000)
     && catalogInteger(data.yearFounded,1900,2100) && catalogInteger(data.starYear,1900,2100) && catalogText(data.motto,200) && catalogText(data.story,4000) && catalogText(data.district,100) && catalogText(data.chefId,80)

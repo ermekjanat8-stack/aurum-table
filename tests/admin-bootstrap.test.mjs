@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { seedStaff, assertStaffTarget, DEMO_STAFF } from '../scripts/seed-staff.mjs';
 import { assertDemoImport, seedDemo } from '../js/admin/demo.js';
+import { seedDocuments } from '../js/demo-data.js';
 
 test('Демо staff bootstrap и браузерный seed запрещают внешние проекты/хосты до запросов', async () => {
   for (const projectId of ['production', 'demo-other', 'demo-aurum-table-tests'])
@@ -64,6 +65,10 @@ test('Локальные demo-сотрудники создаются один �
 });
 test('Браузерный seed проверяет admin и отправляет только missing-only записи без изменения существующих', async () => {
   const known = new Set(['restaurants/aurum-noir']);
+  const expectedEntries = seedDocuments().filter(({ path }) => {
+    const [collection] = path.split('/');
+    return path !== 'settings/catalogVersion' && !['wines', 'reviews'].includes(collection);
+  }).length;
   let count = 0;
   const context = {
     emulated: true,
@@ -88,7 +93,7 @@ test('Браузерный seed проверяет admin и отправляет
     },
   };
   const first = await seedDemo({ getContext: async () => context, service, hostname: 'localhost' });
-  assert.equal(first.count, 46);
+  assert.equal(first.count, expectedEntries - 1);
   assert.equal(first.skipped, 1);
   const second = await seedDemo({
     getContext: async () => context,
@@ -96,8 +101,8 @@ test('Браузерный seed проверяет admin и отправляет
     hostname: 'localhost',
   });
   assert.equal(second.count, 0);
-  assert.equal(second.skipped, 47);
-  assert.equal(count, 46);
+  assert.equal(second.skipped, expectedEntries);
+  assert.equal(count, expectedEntries - 1);
   context.dbSdk.getDocFromServer = async () => ({
     exists: () => true,
     data: () => ({ role: 'customer' }),

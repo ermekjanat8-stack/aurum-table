@@ -24,7 +24,7 @@
 - `npm run dev` / `npm run emulators` — Hosting 5560, Auth 5561, Firestore 5562; Hub 5563, Logging 5564, Firestore websocket 5565. Локальная Java подхватывается автоматически.
 - `npm run dev:hosting` — только статический Hosting, без входа и БД.
 - `npm run prepare:hosting` — копирование публичных файлов без сборки JS/CSS.
-- `npm run seed` — 48 документов демо в loopback Firestore; полный dev делает это сам, повторный seed существующего эмулятора добавляет только недостающие настройки, промокод и статьи.
+- `npm run seed` — 154 публичных демо-документа в loopback Firestore; полный dev дополнительно создаёт четыре локальные staff-учётки. Повторный seed добавляет любые отсутствующие записи, не переписывая существующие.
 - `npm run seed:staff` — восстановление четырёх фиктивных staff-аккаунтов только в локальном Auth/Firestore emulator `demo-aurum-table`; общие demo credentials запрещено использовать вне локального demo.
 - `npm run test:admin` — Rules, сервис, редакторы и DOM админки на изолированных тестовых эмуляторах.
 - `npm run test:premium` — бронирования, сертификаты и Gold Club на изолированных эмуляторах.

@@ -35,12 +35,12 @@ test('Фильтры совпадают на одном блюде, поиск �
     ['nomad-garden'],
   );
   assert.equal(result[0].matches[0].id, 'garden-beet');
-  assert.equal(filterCatalog(data, { stars: '2', chefHome: true }).length, 0);
+  assert.ok(filterCatalog(data, { stars: '2', chefHome: true }).length > 0);
   assert.deepEqual(
     filterCatalog(data, { delivery: '45', reservations: true, sort: 'delivery' }).map(
       (item) => item.id,
     ),
-    ['nomad-garden', 'kintsugi-atelier'],
+    ['bistro-lumiere', 'nomad-garden', 'kintsugi-atelier'],
   );
   assert.deepEqual(
     filterCatalog(data, {
@@ -86,9 +86,10 @@ test('Кэш проверяет версию, TTL и область проект
   const repository = createCatalogRepository({ source, storage: () => storage, now: () => clock });
   const first = await repository.load();
   assert.equal(first.cached, false);
-  assert.equal(pages, 10);
+  const expectedPages = 1 + restaurants.length * 3;
+  assert.equal(pages, expectedPages);
   await repository.load();
-  assert.equal(pages, 10);
+  assert.equal(pages, expectedPages);
   assert.equal(versions, 2);
   offline = true;
   assert.equal((await repository.load()).offline, true);
@@ -96,7 +97,7 @@ test('Кэш проверяет версию, TTL и область проект
   await assert.rejects(repository.load(), /Offline/);
   offline = false;
   await repository.load();
-  assert.equal(pages, 20);
+  assert.equal(pages, expectedPages * 2);
   version = '2';
   failPages = true;
   await assert.rejects(repository.load(), /Failed/);
@@ -105,10 +106,10 @@ test('Кэш проверяет версию, TTL и область проект
   offline = false;
   failPages = false;
   await repository.load();
-  assert.equal(pages, 31);
+  assert.equal(pages, expectedPages * 3 + 1);
   source.scope = async () => 'another-project';
   await repository.load();
-  assert.equal(pages, 41);
+  assert.equal(pages, expectedPages * 4 + 1);
 });
 
 test('Запросы ограничены курсором и бюджетом; отказ localStorage не мешает каталогу', async () => {
@@ -153,6 +154,16 @@ test('Seed безопасен, идемпотентен и читается ан
   const seeded = await seedEmulator({ projectId, host: firestoreHost, overwrite: true });
   assert.equal(seeded.count, seedDocuments().length);
   assert.ok(seeded.count <= 400);
+  const missingDocument = `http://${firestoreHost}/v1/projects/${projectId}/databases/(default)/documents/reviews/review-noir-evening`;
+  const deleted = await fetch(missingDocument, {
+    method: 'DELETE',
+    headers: { Authorization: 'Bearer owner' },
+  });
+  assert.equal(deleted.status, 200);
+  assert.deepEqual(await seedEmulator({ projectId, host: firestoreHost }), {
+    skipped: false,
+    count: 1,
+  });
   assert.equal((await seedEmulator({ projectId, host: firestoreHost })).skipped, true);
   const client = await newClient('catalog-reader');
   try {
@@ -166,9 +177,9 @@ test('Seed безопасен, идемпотентен и читается ан
     );
     const repository = createCatalogRepository({ source, storage: () => memory() });
     const catalog = await repository.load();
-    assert.equal(catalog.restaurants.length, 3);
-    assert.equal(catalog.dishes.length, 24);
-    assert.equal(catalog.chefs.length, 3);
+    assert.equal(catalog.restaurants.length, 9);
+    assert.equal(catalog.dishes.length, 72);
+    assert.equal(catalog.chefs.length, 9);
     assert.ok(catalog.dishes.every((dish) => dish.allergens && dish.ingredients && dish.finish));
     await assert.rejects(
       setDoc(doc(client.db, 'dishes', 'noir-wagyu'), { price: 1 }, { merge: true }),
