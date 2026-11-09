@@ -124,6 +124,18 @@ service cloud.firestore {
         && data.discount == (int(data.subtotal * promo.percent / 100) < promo.maxDiscount ? int(data.subtotal * promo.percent / 100) : promo.maxDiscount)
         && redemption.orderId == orderId;
     }
+    function validGiftCardOrder(data,orderId) {
+      return data.giftCardUsed==0 ? data.giftCardHash=='' : validGiftCardOrderSpend(data,orderId);
+    }
+    function validGiftCardOrderSpend(data,orderId) {
+      let path=/databases/$(database)/documents/giftCards/$(data.giftCardHash);
+      let card=get(path).data;
+      let after=getAfter(path).data;
+      let receipt=getAfter(/databases/$(database)/documents/giftCardRedemptions/$(data.giftCardHash+'_'+orderId)).data;
+      return data.giftCardHash.matches('^[a-f0-9]{64}$') && data.giftCardUsed is int && data.giftCardUsed>0 && data.giftCardUsed<=data.total+data.giftCardUsed
+        && card.active==true && card.expiresAt>request.time && card.balance>=data.giftCardUsed && after.balance==card.balance-data.giftCardUsed && after.lastRedemptionId==orderId && after.updatedAt==request.time
+        && receipt.hash==data.giftCardHash && receipt.userId==request.auth.uid && receipt.orderId==orderId && receipt.amount==data.giftCardUsed && receipt.createdAt==request.time);
+    }
     function validOrder(data, orderId) {
       let details = getAfter(/databases/$(database)/documents/orders/$(orderId)/details/private).data;
       let user = profile();
@@ -133,7 +145,7 @@ service cloud.firestore {
       let groupSize = groups.size();
       let firstSubtotal = firstGroupSum(items, data.restaurantIds[0]);
       return signedIn() && user.blocked == false && orderId.matches('^[a-f0-9-]{36}$')
-        && data.keys().hasOnly(['userId', 'items', 'groups', 'restaurantIds', 'restaurantId', 'subtotal', 'deliveryFee', 'discount', 'promoCode', 'total', 'extras', 'tip', 'etaMinutes', 'bonusUsed', 'giftCardUsed', 'paymentStatus', 'status', 'courierId', 'courierCoords', 'createdAt', 'requestFingerprint'])
+        && data.keys().hasOnly(['userId', 'items', 'groups', 'restaurantIds', 'restaurantId', 'subtotal', 'deliveryFee', 'discount', 'promoCode', 'total', 'extras', 'tip', 'etaMinutes', 'bonusUsed', 'giftCardUsed', 'giftCardHash', 'paymentStatus', 'status', 'courierId', 'courierCoords', 'createdAt', 'requestFingerprint'])
         && data.userId == request.auth.uid && data.status == 'new' && data.paymentStatus == 'unpaid' && data.courierId == null && data.courierCoords == null
         && details.createdAt == request.time
         && data.extras == details.extras && data.tip == details.tip && data.bonusUsed == 0 && data.giftCardUsed == 0
@@ -151,7 +163,90 @@ service cloud.firestore {
         && data.etaMinutes == (groupSize == 1 || groups[0].deliveryMinutes >= groups[1].deliveryMinutes ? groups[0].deliveryMinutes : groups[1].deliveryMinutes)
         && data.discount is int && data.discount >= 0 && data.promoCode is string
         && ((data.promoCode == '' && data.discount == 0) || (data.promoCode.matches('^[A-Z0-9]{3,20}$') && validPromo(data, orderId)))
-        && data.total is int && data.total == data.subtotal + data.deliveryFee - data.discount + data.extras + data.tip;
+        && data.total is int && data.giftCardHash is string && validGiftCardOrder(data,orderId) && data.total == data.subtotal + data.deliveryFee - data.discount + data.extras + data.tip - data.giftCardUsed;
+    }
+    function slotWindow(startsAt,restaurant) {
+      let local=startsAt+duration.value(5,'h');
+      let open=restaurant.workingHours.open.split(':');
+      let close=restaurant.workingHours.close.split(':');
+      let minute=int(local.hour())*60+local.minute();
+      return startsAt is timestamp && startsAt>request.time+duration.value(30,'m') && startsAt<=request.time+duration.value(90,'d') && minute%30==0
+        && minute>=int(open[0])*60+int(open[1]) && minute+30<=int(close[0])*60+int(close[1]);
+    }
+    function validReservationCreate(id,data) {
+      let restaurant=get(/databases/$(database)/documents/restaurants/$(data.restaurantId)).data;
+      let slot=getAfter(/databases/$(database)/documents/slots/$(data.slotId)).data;
+      return activeUser() && profile().role=='customer' && data.userId==request.auth.uid && id.matches('^[a-f0-9-]{36}$')
+        && data.keys().hasOnly(['userId','restaurantId','slotId','startsAt','guests','name','phone','note','status','createdAt','updatedAt'])
+        && restaurant.active==true && restaurant.acceptsReservations==true && restaurant.tablesPerSlot>=1 && slotWindow(data.startsAt,restaurant)
+        && data.slotId==data.restaurantId+'_'+string(data.startsAt.toMillis()) && slot.restaurantId==data.restaurantId && slot.startsAt==data.startsAt
+        && slot.capacity==restaurant.tablesPerSlot && slot.booked>=1 && slot.booked<=slot.capacity && slot.lastReservationId==id
+        && data.guests is int && data.guests>=1 && data.guests<=12 && validName(data.name) && validPhone(data.phone) && optionalText(data.note,500)
+        && data.status=='pending' && data.createdAt==request.time && data.updatedAt==request.time;
+    }
+    function validSlotCreate(id,data) {
+      let restaurant=get(/databases/$(database)/documents/restaurants/$(data.restaurantId)).data;
+      let reservation=getAfter(/databases/$(database)/documents/reservations/$(data.lastReservationId)).data;
+      return activeUser() && data.keys().hasOnly(['restaurantId','startsAt','capacity','booked','lastReservationId','updatedAt'])
+        && id==data.restaurantId+'_'+string(data.startsAt.toMillis()) && restaurant.tablesPerSlot==data.capacity && restaurant.active==true && restaurant.acceptsReservations==true
+        && slotWindow(data.startsAt,restaurant) && data.booked==1 && reservation.slotId==id && reservation.userId==request.auth.uid && reservation.status=='pending'
+        && data.updatedAt==request.time;
+    }
+    function validSlotUpdate(id,data) {
+      let reservation=getAfter(/databases/$(database)/documents/reservations/$(data.lastReservationId)).data;
+      let oldReservation=get(/databases/$(database)/documents/reservations/$(data.lastReservationId)).data;
+      return data.diff(resource.data).affectedKeys().hasOnly(['booked','lastReservationId','updatedAt']) && data.updatedAt==request.time && data.restaurantId==resource.data.restaurantId
+        && data.startsAt==resource.data.startsAt && data.capacity==resource.data.capacity && data.booked>=0 && data.booked<=data.capacity
+        && ((data.booked==resource.data.booked+1 && reservation.slotId==id && reservation.status=='pending' && reservation.userId==request.auth.uid && !exists(/databases/$(database)/documents/reservations/$(data.lastReservationId)))
+          || (data.booked==resource.data.booked-1 && oldReservation.status=='pending' && reservation.status=='cancelled' && reservation.slotId==id
+            && (oldReservation.userId==request.auth.uid || staffRecord(oldReservation))));
+    }
+    function validReservationUpdate(id,data) {
+      let old=resource.data;
+      let slot=getAfter(/databases/$(database)/documents/slots/$(old.slotId)).data;
+      return data.diff(old).affectedKeys().hasOnly(['status','updatedAt','lastOperationId']) && data.updatedAt==request.time
+        && data.status in ['confirmed','cancelled','completed','no_show']
+        && ((data.status=='cancelled' && slot.booked==get(/databases/$(database)/documents/slots/$(old.slotId)).data.booked-1 && slot.lastReservationId==id
+          && (own(old.userId) && old.status=='pending' && old.startsAt>request.time+duration.value(2,'h') && !('lastOperationId' in data)
+            || (staffRecord(old) && old.status in ['pending','confirmed'] && staffReservationAudit(id,data))))
+          || (data.status in ['confirmed','completed','no_show'] && staffRecord(old) && staffReservationAudit(id,data)));
+    }
+    function staffReservationAudit(id,data) {
+      let audit=getAfter(/databases/$(database)/documents/auditLog/$(data.lastOperationId)).data;
+      return validAuditLink(data.lastOperationId,'reservations/'+id,'reservation.status') && audit.status==data.status;
+    }
+    function validGiftCardIssue(data,id) {
+      return hasRole(['admin']) && id.matches('^[a-f0-9]{64}$') && data.keys().hasOnly(['balance','initialBalance','active','recipientUserId','expiresAt','createdBy','createdAt','updatedAt','lastOperationId'])
+        && data.balance is int && data.balance>=1000 && data.balance<=1000000 && data.initialBalance==data.balance && data.active==true
+        && data.recipientUserId is string && data.recipientUserId.size()<=128 && data.expiresAt is timestamp && data.expiresAt>request.time && data.expiresAt<=request.time+duration.value(366,'d')
+        && data.createdBy==request.auth.uid && data.createdAt==request.time && data.updatedAt==request.time && validAuditLink(data.lastOperationId,'giftCards/'+id,'gift-card.issue');
+    }
+    function validGiftCardSpend(data,id) {
+      let order=getAfter(/databases/$(database)/documents/orders/$(data.lastRedemptionId)).data;
+      return activeUser() && data.diff(resource.data).affectedKeys().hasOnly(['balance','lastRedemptionId','updatedAt']) && data.balance is int && data.balance>=0
+        && data.balance<resource.data.balance && data.active==resource.data.active && data.updatedAt==request.time && order.userId==request.auth.uid
+        && order.giftCardHash==id && order.giftCardUsed==resource.data.balance-data.balance && order.createdAt==request.time;
+    }
+    function validGiftRedemption(data,id) {
+      let order=getAfter(/databases/$(database)/documents/orders/$(data.orderId)).data;
+      return activeUser() && id==data.hash+'_'+data.orderId && data.keys().hasOnly(['hash','userId','orderId','amount','createdAt'])
+        && data.hash.matches('^[a-f0-9]{64}$') && data.userId==request.auth.uid && data.orderId.matches('^[a-f0-9-]{36}$')
+        && data.amount is int && data.amount>0 && data.createdAt==request.time && order.userId==request.auth.uid && order.giftCardHash==data.hash
+        && order.giftCardUsed==data.amount && order.createdAt==request.time;
+    }
+    function validMembershipRequest(data,uid) {
+      return own(uid) && activeUser() && profile().role=='customer' && data.keys().hasOnly(['userId','tier','period','status','createdAt','updatedAt'])
+        && data.userId==uid && data.tier in ['silver','gold','black'] && data.period in ['month','year'] && data.status=='pending'
+        && data.createdAt==request.time && data.updatedAt==request.time && (!exists(/databases/$(database)/documents/memberships/$(uid)) || get(/databases/$(database)/documents/memberships/$(uid)).data.status!='active');
+    }
+    function validMembershipResolution(uid,data) {
+      return hasRole(['admin']) && data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt','lastOperationId']) && data.status in ['approved','declined'] && data.updatedAt==request.time
+        && validAuditLink(data.lastOperationId,'membershipRequests/'+uid,data.status=='approved' ? 'membership.approve' : 'membership.decline')
+        && (data.status=='declined' || ((get(/databases/$(database)/documents/users/$(uid)).data.get('closedAt',null)==null)
+          && (!exists(/databases/$(database)/documents/memberships/$(uid)) || get(/databases/$(database)/documents/memberships/$(uid)).data.status!='active')
+          && getAfter(/databases/$(database)/documents/memberships/$(uid)).data.userId==uid
+          && getAfter(/databases/$(database)/documents/memberships/$(uid)).data.tier==resource.data.tier && getAfter(/databases/$(database)/documents/memberships/$(uid)).data.status=='active'
+          && getAfter(/databases/$(database)/documents/users/$(uid)).data.membershipTier==resource.data.tier));
     }
     function validOrderDetails(data, orderId) {
       let policy = get(/databases/$(database)/documents/settings/ordering).data;
@@ -282,7 +377,10 @@ service cloud.firestore {
           || (parts[0]=='orders' && data.action in ['order.payment','order.assign','order.coordinates'] && data.keys().hasOnly(['actorId','action','target','operationId','createdAt']))
           || (parts[0]=='users' && data.action=='user.block' && data.keys().hasOnly(['actorId','action','target','operationId','createdAt']))
           || (parts[0]=='staffDirectory' && data.action=='courier.save' && data.keys().hasOnly(['actorId','action','target','operationId','createdAt']))
-          || (parts[0] in ['restaurants','dishes','categories','chefs','promos','reviews','settings'] && data.action in ['catalog.save','catalog.archive'] && data.keys().hasOnly(['actorId','action','target','operationId','createdAt'])))));
+           || (parts[0] in ['restaurants','dishes','categories','chefs','promos','reviews','settings'] && data.action in ['catalog.save','catalog.archive'] && data.keys().hasOnly(['actorId','action','target','operationId','createdAt']))
+           || (parts[0]=='reservations' && data.action=='reservation.status' && data.keys().hasOnly(['actorId','action','target','operationId','createdAt','status']) && after.status==data.status)
+           || (parts[0]=='membershipRequests' && data.action in ['membership.approve','membership.decline'] && data.keys().hasOnly(['actorId','action','target','operationId','createdAt','status']) && after.status==(data.action=='membership.approve' ? 'approved' : 'declined'))
+           || (parts[0]=='giftCards' && data.action=='gift-card.issue' && data.keys().hasOnly(['actorId','action','target','operationId','createdAt']))))));
     }
     function validVersionWrite(data) {
       let audit=getAfter(/databases/$(database)/documents/auditLog/$(data.lastOperationId)).data;
@@ -371,7 +469,10 @@ function catalogOrdering(data) {
       allow get: if own(uid) || hasRole(['admin']);
       allow list: if hasRole(['admin']) && bounded();
       allow create: if validNewProfile(uid, request.resource.data);
-      allow update: if editOwnProfile(uid, request.resource.data) || closeOwnProfile(uid, request.resource.data) || validBonusWrite(request.resource.data) || validBlockWrite(uid,request.resource.data);
+      allow update: if editOwnProfile(uid, request.resource.data) || closeOwnProfile(uid, request.resource.data) || validBonusWrite(request.resource.data) || validBlockWrite(uid,request.resource.data)
+        || (hasRole(['admin']) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['membershipTier','lastOperationId','updatedAt']) && request.resource.data.membershipTier in ['silver','gold','black'] && request.resource.data.updatedAt==request.time
+          && getAfter(/databases/$(database)/documents/membershipRequests/$(uid)).data.status=='approved' && getAfter(/databases/$(database)/documents/membershipRequests/$(uid)).data.tier==request.resource.data.membershipTier
+          && validAuditLink(request.resource.data.lastOperationId,'membershipRequests/'+uid,'membership.approve'));
       allow delete: if false;
     }
     match /restaurants/{id} {
@@ -451,9 +552,23 @@ function catalogOrdering(data) {
         allow update: if false;
       }
     }
+    match /reservations/{id} {
+      allow get: if ownRecord(resource.data) || staffRecord(resource.data);
+      allow list: if bounded() && (ownRecord(resource.data) || staffRecord(resource.data));
+      allow create: if validReservationCreate(id,request.resource.data);
+      allow update: if validReservationUpdate(id,request.resource.data);
+      allow delete: if false;
+    }
     match /{collectionName}/{id} {
-      allow get: if collectionName in ['reservations', 'chefHomeRequests'] && (ownRecord(resource.data) || staffRecord(resource.data));
-      allow list: if collectionName in ['reservations', 'chefHomeRequests'] && bounded() && (ownRecord(resource.data) || staffRecord(resource.data));
+      allow get: if collectionName=='chefHomeRequests' && (ownRecord(resource.data) || staffRecord(resource.data));
+      allow list: if collectionName=='chefHomeRequests' && bounded() && (ownRecord(resource.data) || staffRecord(resource.data));
+    }
+    match /slots/{id} {
+      allow get: if activeUser();
+      allow list: if false;
+      allow create: if validSlotCreate(id,request.resource.data);
+      allow update: if validSlotUpdate(id,request.resource.data);
+      allow delete: if false;
     }
     match /notifications/{id} {
       allow get: if ownRecord(resource.data);
@@ -463,7 +578,20 @@ function catalogOrdering(data) {
     match /memberships/{id} {
       allow get: if ownRecord(resource.data) || hasRole(['admin']);
       allow list: if bounded() && (ownRecord(resource.data) || hasRole(['admin']));
-      allow write: if false;
+      allow create,update: if hasRole(['admin']) && request.resource.data.keys().hasOnly(['userId','tier','status','startedAt','renewsAt','managerId','lastOperationId','updatedAt'])
+        && request.resource.data.userId==id && request.resource.data.tier in ['silver','gold','black'] && request.resource.data.status=='active'
+        && request.resource.data.startedAt==request.time && request.resource.data.renewsAt is timestamp && request.resource.data.renewsAt>request.time
+        && request.resource.data.managerId is string && request.resource.data.updatedAt==request.time
+        && validAuditLink(request.resource.data.lastOperationId,'membershipRequests/'+id,'membership.approve');
+      allow delete: if false;
+    }
+    match /membershipRequests/{uid} {
+      allow get: if own(uid) || hasRole(['admin']);
+      allow list: if bounded() && hasRole(['admin']);
+      allow create: if validMembershipRequest(request.resource.data,uid);
+      allow update: if validMembershipResolution(uid,request.resource.data)
+        || (own(uid) && resource.data.status=='declined' && validMembershipRequest(request.resource.data,uid));
+      allow delete: if false;
     }
     match /payments/{id} {
       allow get: if hasRole(['admin', 'operator']) || ownRecord(get(/databases/$(database)/documents/orders/$(resource.data.orderId)).data);
@@ -472,7 +600,15 @@ function catalogOrdering(data) {
     }
     match /giftCards/{hash} {
       allow get: if activeUser() && hash.matches('^[a-f0-9]{64}$');
-      allow list, write: if false;
+      allow create: if validGiftCardIssue(request.resource.data,hash);
+      allow update: if validGiftCardSpend(request.resource.data,hash);
+      allow list, delete: if false;
+    }
+    match /giftCardRedemptions/{id} {
+      allow get: if activeUser() && resource.data.userId==request.auth.uid;
+      allow list: if bounded() && ownRecord(resource.data);
+      allow create: if validGiftRedemption(request.resource.data,id);
+      allow update,delete: if false;
     }
     match /staffDirectory/{id} {
       allow get: if hasRole(['admin','operator']) || own(id);

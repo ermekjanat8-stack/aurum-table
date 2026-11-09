@@ -100,6 +100,9 @@ function renderChrome() {
     links.append(
       el('a', { class: 'text-link', href: '/#philosophy' }, t('navPhilosophy')),
       el('a', { class: 'text-link', href: '/restaurants.html' }, t('navRestaurants')),
+      el('a', { class: 'text-link', href: '/reserve.html' }, t('reservationLink')),
+      el('a', { class: 'text-link', href: '/gift-cards.html' }, t('giftTitle')),
+      el('a', { class: 'text-link', href: '/gold-club.html' }, t('membershipTitle')),
       el('a', { class: 'text-link', href: '/design.html' }, t('designCollection')),
       el('a', { class: 'text-link', href: '#main' }, t('backToTop')),
     );

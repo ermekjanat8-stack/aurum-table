@@ -438,6 +438,14 @@ function renderRestaurant(root, catalog) {
       `${t(messageKey('cuisine', restaurant.cuisine))} · ${restaurant.district}`,
     ),
   );
+  if (restaurant.acceptsReservations)
+    heroContent.append(
+      el(
+        'a',
+        { class: 'btn btn-outline', href: `/reserve.html?id=${encodeURIComponent(restaurant.id)}` },
+        t('reservationLink'),
+      ),
+    );
   hero.append(cover, heroContent);
   const about = el('section', { class: 'container section restaurant-about' });
   const story = el('div');

@@ -1,0 +1,54 @@
+.premium-page > h1 {
+  max-width: 18ch;
+}
+.premium-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 18px;
+  margin-block: 36px;
+}
+.premium-card {
+  border: 1px solid var(--line);
+  padding: clamp(20px, 4vw, 36px);
+  background: #0b0b0b;
+}
+.premium-form {
+  display: grid;
+  gap: 18px;
+  max-width: 680px;
+  margin-block: 30px;
+}
+.premium-form .order-field {
+  display: grid;
+  gap: 8px;
+}
+.premium-form input,
+.premium-form select,
+.premium-form textarea {
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  padding: 10px 12px;
+  background: #101010;
+  color: var(--text-primary);
+  font: inherit;
+}
+.premium-form textarea {
+  min-height: 100px;
+}
+.premium-result {
+  min-height: 1.5em;
+  color: var(--gold);
+}
+.premium-result:empty {
+  display: none;
+}
+.premium-secret {
+  overflow-wrap: anywhere;
+  padding: 16px;
+  border: 1px dashed var(--gold);
+  color: var(--gold);
+  font-family: monospace;
+  letter-spacing: 0.12em;
+}

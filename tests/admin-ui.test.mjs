@@ -116,7 +116,7 @@ test('Админка закрыта гостю и клиенту; менедже
     assert.equal(calls, 1);
     assert.deepEqual(
       [...context.document.querySelectorAll('.admin-sidebar a')].map((item) => item.textContent),
-      ['Заказы', 'Меню', 'Категории'],
+      ['Заказы', 'Меню', 'Категории', 'Брони'],
     );
   } finally {
     context.cleanup();

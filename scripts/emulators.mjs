@@ -7,9 +7,16 @@ import { CONFIG } from '../js/config.js';
 const projectRoot = fileURLToPath(new URL('../', import.meta.url));
 const mode = process.argv[2];
 if (
-  !['hosting', 'all', 'test', 'hosting-test', 'orders-test', 'account-test', 'admin-test'].includes(
-    mode,
-  )
+  ![
+    'hosting',
+    'all',
+    'test',
+    'hosting-test',
+    'orders-test',
+    'account-test',
+    'admin-test',
+    'premium-test',
+  ].includes(mode)
 ) {
   throw new Error('Use emulator mode: hosting, all, or test');
 }
@@ -38,11 +45,23 @@ if (process.platform === 'win32' && existsSync(javaRoot)) {
   }
 }
 
-const testing = ['test', 'hosting-test', 'orders-test', 'account-test', 'admin-test'].includes(
-  mode,
-);
+const testing = [
+  'test',
+  'hosting-test',
+  'orders-test',
+  'account-test',
+  'admin-test',
+  'premium-test',
+].includes(mode);
 const command = testing || mode === 'all' ? 'emulators:exec' : 'emulators:start';
-const services = ['all', 'test', 'orders-test', 'account-test', 'admin-test'].includes(mode)
+const services = [
+  'all',
+  'test',
+  'orders-test',
+  'account-test',
+  'admin-test',
+  'premium-test',
+].includes(mode)
   ? 'auth,firestore,hosting'
   : 'hosting';
 const args = [
@@ -75,13 +94,15 @@ if (testing)
   args.push(
     mode === 'admin-test'
       ? 'node --test --test-concurrency=1 tests/admin*.test.mjs'
-      : mode === 'account-test'
-        ? 'node --test --test-concurrency=1 tests/account.test.mjs tests/account-ui.test.mjs'
-        : mode === 'orders-test'
-          ? 'node --test tests/orders.test.mjs'
-          : mode === 'test'
-            ? 'node --test --test-concurrency=1 tests/*.test.mjs'
-            : 'node --test tests/hosting.test.mjs',
+      : mode === 'premium-test'
+        ? 'node --test --test-concurrency=1 tests/premium.test.mjs'
+        : mode === 'account-test'
+          ? 'node --test --test-concurrency=1 tests/account.test.mjs tests/account-ui.test.mjs'
+          : mode === 'orders-test'
+            ? 'node --test tests/orders.test.mjs'
+            : mode === 'test'
+              ? 'node --test --test-concurrency=1 tests/*.test.mjs'
+              : 'node --test tests/hosting.test.mjs',
   );
 if (mode === 'all') args.push('node scripts/seed-emulator.mjs --serve');
 

@@ -9,6 +9,7 @@ import { el } from '../ui.js';
 import { t } from '../i18n.js';
 import { money } from '../catalog-view.js';
 import { CONFIG } from '../config.js';
+import { premiumService } from '../premium.js';
 
 const ROLE_KEYS = {
   admin: 'adminRoleAdmin',
@@ -39,11 +40,13 @@ const SECTION_KEYS = {
   settings: 'adminSettings',
   audit: 'adminAudit',
   seed: 'adminSeed',
+  reservations: 'premiumAdminReservations',
+  membershipRequests: 'premiumAdminMemberships',
 };
 const SECTIONS = {
   admin: Object.keys(SECTION_KEYS),
-  operator: ['orders'],
-  manager: ['orders', 'dishes', 'categories'],
+  operator: ['orders', 'reservations'],
+  manager: ['orders', 'dishes', 'categories', 'reservations'],
   courier: ['orders'],
 };
 const statusText = (value) => (STATUS_KEYS[value] ? t(STATUS_KEYS[value]) : String(value || '—'));
@@ -391,11 +394,124 @@ export function initAdminPage({
     const message = feedback(content);
     if (key === 'dashboard') void dashboard(content, message);
     else if (key === 'orders') orders(content, message);
+    else if (key === 'reservations' || key === 'membershipRequests')
+      void premiumRecords(content, message, key);
     else if (['users', 'couriers', 'audit', 'reviews'].includes(key))
       records(content, message, key);
     else if (key === 'settings') void settings(content, message);
     else if (key === 'seed') seed(content, message);
     else catalogPage(content, message, key);
+  }
+  async function premiumRecords(target, message, key) {
+    const version = revision;
+    const list = el('div', { class: 'admin-record-list' });
+    const more = button('adminMore', () => void load(true));
+    const refresh = button('adminRefresh', () => void load());
+    target.append(refresh, list, more);
+    let cursor = null;
+    async function load(append = false) {
+      if (!append) {
+        cursor = null;
+        list.replaceChildren();
+      }
+      more.disabled = true;
+      try {
+        const page = await premiumService.listStaffRecords({
+          collection: key,
+          cursor: append ? cursor : null,
+          pageSize: 20,
+        });
+        if (!current(version)) return;
+        cursor = page.cursor;
+        for (const record of page.items) {
+          const row = el('article', { class: 'admin-row' });
+          if (key === 'reservations') {
+            const date = dateText(record.startsAt);
+            row.append(
+              el('h3', {}, `${record.restaurantId} · ${date}`),
+              el(
+                'p',
+                {},
+                t('premiumReservationDetails', {
+                  restaurant: record.restaurantId,
+                  date,
+                  guests: record.guests,
+                  name: record.name,
+                  phone: record.phone,
+                }),
+              ),
+              el('p', {}, record.note || ''),
+              el('p', { class: 'admin-meta' }, t(`premiumStatus_${record.status}`)),
+            );
+            const actions = el('div', { class: 'admin-actions' });
+            const action = (label, status) => {
+              const control = button(
+                label,
+                () =>
+                  void run(
+                    control,
+                    message,
+                    () =>
+                      premiumService.setReservationStatus({
+                        id: record.id,
+                        status,
+                      }),
+                    () => void load(),
+                  ),
+              );
+              actions.append(control);
+            };
+            if (record.status === 'pending') action('premiumConfirm', 'confirmed');
+            if (['pending', 'confirmed'].includes(record.status))
+              action('premiumCancel', 'cancelled');
+            if (record.status === 'confirmed') {
+              action('premiumComplete', 'completed');
+              action('premiumNoShow', 'no_show');
+            }
+            row.append(actions);
+          } else {
+            row.append(
+              el('h3', {}, `${record.tier} · ${record.period}`),
+              el('p', {}, record.id),
+              el('p', { class: 'admin-meta' }, t(`premiumStatus_${record.status}`)),
+            );
+            if (record.status === 'pending') {
+              const actions = el('div', { class: 'admin-actions' });
+              for (const [label, approved] of [
+                ['premiumApprove', true],
+                ['premiumDecline', false],
+              ]) {
+                const control = button(
+                  label,
+                  () =>
+                    void run(
+                      control,
+                      message,
+                      () =>
+                        premiumService.resolveMembership({
+                          uid: record.id,
+                          approved,
+                        }),
+                      () => void load(),
+                    ),
+                );
+                actions.append(control);
+              }
+              row.append(actions);
+            }
+          }
+          list.append(row);
+        }
+        more.hidden = !page.hasMore;
+        if (!page.items.length && !append) list.append(el('p', {}, t('adminNoRecords')));
+        message.textContent = '';
+      } catch (error) {
+        if (current(version)) message.textContent = adminErrorText(error);
+      } finally {
+        more.disabled = false;
+      }
+    }
+    void load();
   }
   async function dashboard(target, message) {
     const version = revision,

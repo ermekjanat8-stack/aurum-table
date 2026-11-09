@@ -47,7 +47,7 @@ export function createOrderService(getContext = getFirebase) {
       if (redeemed.exists() || subtotal < promo.minSubtotal) throw orderError('promo');
       return { ...promo, code };
     },
-    async createOrder({ id, lines, input, promoCode = '', expectedTotal }) {
+    async createOrder({ id, lines, input, promoCode = '', giftCard = null, expectedTotal }) {
       const { auth, db, dbSdk } = await getContext();
       if (!auth.currentUser) throw orderError('auth');
       cleanLines(lines);
@@ -98,12 +98,30 @@ export function createOrderService(getContext = getFirebase) {
             );
             if (redeemed.exists()) throw orderError('promo');
           }
+          let giftCardUsed = 0;
+          let giftCardRecord = null;
+          if (giftCard?.hash) {
+            if (!/^[a-f0-9]{64}$/.test(giftCard.hash)) throw orderError('gift-card');
+            const cardRef = dbSdk.doc(db, 'giftCards', giftCard.hash);
+            const cardSnap = await transaction.get(cardRef);
+            if (
+              !cardSnap.exists() ||
+              !cardSnap.data().active ||
+              cardSnap.data().expiresAt.toMillis() <= Date.now()
+            )
+              throw orderError('gift-card');
+            giftCardRecord = { ref: cardRef, data: cardSnap.data(), hash: giftCard.hash };
+          }
           const values = checkoutValues(input, policy);
           const quote = calculateOrder(lines, catalog, policy, {
             promo,
             candle: values.candle,
             tip: values.tip,
           });
+          if (giftCardRecord) {
+            giftCardUsed = Math.min(giftCardRecord.data.balance, quote.total);
+            if (!Number.isInteger(giftCardUsed) || giftCardUsed <= 0) throw orderError('gift-card');
+          }
           if (
             quote.groups.some(
               (group) =>
@@ -121,7 +139,7 @@ export function createOrderService(getContext = getFirebase) {
             values.bonusRequested > profile.bonusPoints
           )
             throw orderError('validation');
-          if (quote.total !== expectedTotal)
+          if (quote.total - giftCardUsed !== expectedTotal)
             throw Object.assign(orderError('price-changed'), { catalog, quote });
           const { deliveryMillis, ...details } = values;
           const data = {
@@ -131,7 +149,9 @@ export function createOrderService(getContext = getFirebase) {
             restaurantId: quote.groups.length === 1 ? quote.restaurantIds[0] : '',
             promoCode,
             bonusUsed: 0,
-            giftCardUsed: 0,
+            giftCardUsed,
+            giftCardHash: giftCardRecord?.hash || '',
+            total: quote.total - giftCardUsed,
             deliveryAt:
               values.deliveryMode === 'asap'
                 ? dbSdk.serverTimestamp()
@@ -165,6 +185,21 @@ export function createOrderService(getContext = getFirebase) {
               promoCode,
               createdAt: dbSdk.serverTimestamp(),
             });
+          if (giftCardRecord) {
+            const redemption = dbSdk.doc(db, 'giftCardRedemptions', `${giftCardRecord.hash}_${id}`);
+            transaction.update(giftCardRecord.ref, {
+              balance: giftCardRecord.data.balance - giftCardUsed,
+              lastRedemptionId: id,
+              updatedAt: dbSdk.serverTimestamp(),
+            });
+            transaction.set(redemption, {
+              hash: giftCardRecord.hash,
+              userId: uid,
+              orderId: id,
+              amount: giftCardUsed,
+              createdAt: dbSdk.serverTimestamp(),
+            });
+          }
           return { id, ...data, remainingItems };
         })
         .catch(async (failure) => {

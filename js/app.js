@@ -19,6 +19,9 @@ const titles = {
   tracking: 'trackingTitle',
   account: 'accountTitle',
   admin: 'adminTitle',
+  reserve: 'reservationTitle',
+  'gold-club': 'membershipTitle',
+  'gift-cards': 'giftTitle',
 };
 document.title = `${CONFIG.brandName} — ${t(titles[document.body.dataset.page] || 'homeTitle')}`;
 initCursor();
@@ -104,5 +107,11 @@ if (document.body.dataset.page === 'account')
   import('./account-page.js').then(({ initAccountPage }) => initAccountPage());
 if (document.body.dataset.page === 'admin')
   import('./admin/page.js').then(({ initAdminPage }) => initAdminPage());
+if (document.body.dataset.page === 'reserve')
+  import('./reservation-page.js').then(({ initReservationPage }) => initReservationPage());
+if (document.body.dataset.page === 'gift-cards')
+  import('./premium-page.js').then(({ initGiftCardsPage }) => initGiftCardsPage());
+if (document.body.dataset.page === 'gold-club')
+  import('./premium-page.js').then(({ initGoldClubPage }) => initGoldClubPage());
 if (['home', 'restaurants', 'restaurant', 'cart'].includes(document.body.dataset.page))
   import('./favorites-ui.js').then(({ initFavorites }) => initFavorites());

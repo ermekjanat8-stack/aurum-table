@@ -2,12 +2,14 @@ import { catalogMessages } from './catalog-ru.js';
 import orderMessages from './orders-ru.js';
 import accountMessages from './account-ru.js';
 import adminMessages from './admin-ru.js';
+import premiumMessages from './premium-ru.js';
 
 export default Object.freeze({
   ...catalogMessages,
   ...orderMessages,
   ...accountMessages,
   ...adminMessages,
+  ...premiumMessages,
   skipToContent: 'Перейти к содержимому',
   foundationTitle: 'Фундамент проекта',
   foundationStage: 'Этап 0',

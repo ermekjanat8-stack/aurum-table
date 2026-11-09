@@ -8,6 +8,7 @@ import { deliveryMap } from './delivery-map.js';
 import { el } from './ui.js';
 import { t } from './i18n.js';
 import { money } from './catalog-view.js';
+import { premiumService } from './premium.js';
 
 export function orderField(name, label, { type = 'text', value = '', ...attributes } = {}) {
   const wrapper = el('div', { class: 'order-field' });
@@ -215,6 +216,15 @@ export function initCheckout({
       ),
       el('p', { class: 'field-help' }, t('paymentManualNote')),
     );
+    const giftCode = orderField('giftCardCode', 'giftCodeLabel', {
+        maxlength: '39',
+        autocomplete: 'off',
+        autocapitalize: 'characters',
+        pattern: '(?:[A-Fa-f0-9]{4}-){7}[A-Fa-f0-9]{4}',
+      }),
+      giftApply = el('button', { type: 'button', class: 'btn btn-outline' }, t('giftApply')),
+      giftFeedback = el('p', { role: 'status', class: 'field-help' });
+    payment.append(giftCode, giftApply, giftFeedback);
     if (session.profile.bonusPoints > 0)
       payment.append(
         el('p', {}, t('checkoutBonus', { count: session.profile.bonusPoints })),
@@ -303,6 +313,8 @@ export function initCheckout({
     updateSchedule();
     form.elements.deliveryMode.addEventListener('change', updateSchedule);
     let promo = null,
+      giftCard = null,
+      giftCardUsed = 0,
       quote = initial,
       busy = false,
       attempt = null;
@@ -313,7 +325,7 @@ export function initCheckout({
           candle: form.elements.candle.checked,
           tip: Number(form.elements.tip.value),
         });
-        summary.replaceChildren(orderSummary(quote));
+        summary.replaceChildren(orderSummary({ ...quote, total: quote.total - giftCardUsed }));
         error.textContent = '';
       } catch (failure) {
         error.textContent = errorMessage(failure);
@@ -348,6 +360,31 @@ export function initCheckout({
       form.elements.promoCode.value = '';
       promoFeedback.textContent = '';
       remove.hidden = true;
+      updateQuote();
+    });
+    giftApply.addEventListener('click', async () => {
+      if (busy) return;
+      busy = true;
+      giftApply.disabled = true;
+      try {
+        giftCard = await premiumService.previewGiftCard(form.elements.giftCardCode.value);
+        giftCardUsed = Math.min(giftCard.balance, quote.total);
+        giftFeedback.textContent = t('giftApplied', { amount: money(giftCardUsed) });
+        updateQuote();
+      } catch {
+        giftCard = null;
+        giftCardUsed = 0;
+        giftFeedback.textContent = t('giftInvalid');
+        updateQuote();
+      } finally {
+        busy = false;
+        giftApply.disabled = false;
+      }
+    });
+    form.elements.giftCardCode.addEventListener('input', () => {
+      giftCard = null;
+      giftCardUsed = 0;
+      giftFeedback.textContent = '';
       updateQuote();
     });
     form.elements.promoCode.addEventListener('input', () => {
@@ -398,7 +435,8 @@ export function initCheckout({
           lines,
           input: values,
           promoCode: promo?.code || '',
-          expectedTotal: quote.total,
+          giftCard: giftCard ? { hash: giftCard.hash } : null,
+          expectedTotal: quote.total - giftCardUsed,
         });
         store.acceptOrder(order.remainingItems);
         try {
