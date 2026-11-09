@@ -70,6 +70,48 @@ export const chefs = restaurants.map(({ id }) => ({
   signatureDishIds: [],
 }));
 
+export const articles = [
+  {
+    id: 'quiet-ritual-of-the-table',
+    title: 'Тихий ритуал большого ужина',
+    slug: 'quiet-ritual-of-the-table',
+    cover: '/assets/img/aurum-noir.svg',
+    excerpt: 'Почему пауза между блюдами важна не меньше самого вкуса.',
+    body: '<p>Хороший ужин начинается задолго до первого блюда. Свет становится мягче, разговор — тише, а стол освобождается от лишнего.</p><h2>Оставить место вкусу</h2><p>Шеф Андрей Волков строит меню вокруг простых сезонных продуктов и точных соусов. Важна не сложность, а момент, когда вкус раскрывается постепенно.</p><blockquote>«Мастерство — оставить в блюде только необходимое».</blockquote><p>Попробуйте подать блюдо на тёплой тарелке и дать ему минуту перед первым кусочком.</p>',
+    tags: ['ритуал', 'сервировка'],
+    author: 'Редакция Aurum Table',
+    readingMinutes: 4,
+    publishedAt: new Date('2026-10-21T09:00:00+05:00'),
+    status: 'published',
+  },
+  {
+    id: 'seasonal-kitchen-almaty',
+    title: 'Алматы на вкус: кухня четырёх сезонов',
+    slug: 'seasonal-kitchen-almaty',
+    cover: '/assets/img/nomad-garden.svg',
+    excerpt: 'Локальный урожай, ферментация и короткое меню, которое меняется вместе с погодой.',
+    body: '<p>У предгорий свой календарь. Первые травы, поздние ягоды и корнеплоды задают кухне ритм, который не повторить в другое время года.</p><h2>Сезон — это не декор</h2><p>В Nomad Garden Аида Касымова сохраняет урожай ферментацией и строит вкус вокруг овощей. Меню меняется, когда продукт достигает своего лучшего момента.</p><p>Текущий сезонный выбор рестораны отмечают в меню, чтобы гость видел, что сейчас действительно в центре внимания.</p>',
+    tags: ['сезон', 'Алматы'],
+    author: 'Редакция Aurum Table',
+    readingMinutes: 5,
+    publishedAt: new Date('2026-10-14T09:00:00+05:00'),
+    status: 'published',
+  },
+  {
+    id: 'craft-of-kai-seki',
+    title: 'Путь к спокойствию: ремесло кайсэки',
+    slug: 'craft-of-kai-seki',
+    cover: '/assets/img/kintsugi-atelier.svg',
+    excerpt: 'Как бульон, керамика и смена подач складываются в цельный вечер.',
+    body: '<p>Кайсэки — разговор с сезоном, где каждая подача готовит место для следующей. Хироши Танака начинает его с чистого бульона и точного движения ножа.</p><h2>Форма поддерживает вкус</h2><p>Керамика ручной работы задаёт масштаб и температуру. Важна пустота вокруг блюда: она даёт заметить аромат и текстуру.</p><blockquote>«Вкус не нужно украшать. Ему нужно дать пространство».</blockquote><p>В меню Kintsugi Atelier эта идея выражена в коротких последовательных подачах.</p>',
+    tags: ['кайсэки', 'ремесло'],
+    author: 'Редакция Aurum Table',
+    readingMinutes: 4,
+    publishedAt: new Date('2026-10-07T09:00:00+05:00'),
+    status: 'published',
+  },
+];
+
 const specs = [
   [
     'noir-crab',
@@ -389,6 +431,11 @@ export const dishes = specs.map(
   },
 );
 
+for (const chef of chefs)
+  chef.signatureDishIds = dishes
+    .filter((dish) => dish.restaurantId === chef.restaurantId && dish.isSignature)
+    .map((dish) => dish.id);
+
 export const categories = restaurants.flatMap(({ id }) =>
   ['appetizers', 'mains', 'desserts', 'tasting'].map((section, order) => ({
     id: `${id}-${section}`,
@@ -403,6 +450,7 @@ export function seedDocuments() {
     ...Object.entries({ restaurants, dishes, chefs, categories }).flatMap(([collection, items]) =>
       items.map(({ id, ...data }) => ({ path: `${collection}/${id}`, data })),
     ),
+    ...articles.map(({ id, ...data }) => ({ path: `articles/${id}`, data })),
     { path: 'settings/catalogVersion', data: { version: CATALOG_VERSION } },
     { path: 'settings/ordering', data: DEFAULT_ORDERING },
     {

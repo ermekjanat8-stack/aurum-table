@@ -101,6 +101,7 @@ export function createPremiumService(getContext = getFirebase) {
           startsAt: dbSdk.Timestamp.fromDate(start),
           capacity,
           booked: booked + 1,
+          lastReservationId: reservationId,
           updatedAt: dbSdk.serverTimestamp(),
         };
         if (slotSnap.exists()) transaction.update(slotRef, next);
@@ -170,6 +171,7 @@ export function createPremiumService(getContext = getFirebase) {
         if (!slot.exists() || slot.data().booked < 1) throw premiumError('conflict');
         transaction.update(slotRef, {
           booked: slot.data().booked - 1,
+          lastReservationId: id,
           updatedAt: dbSdk.serverTimestamp(),
         });
         transaction.update(reservationRef, {

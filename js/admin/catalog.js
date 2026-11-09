@@ -77,9 +77,11 @@ export function createCatalogService(getContext = getFirebase) {
       const prefix = search.trim(),
         searchField = ['restaurants', 'dishes', 'chefs'].includes(collection)
           ? 'name'
-          : collection === 'categories'
-            ? 'section'
-            : dbSdk.documentId();
+          : collection === 'articles'
+            ? 'title'
+            : collection === 'categories'
+              ? 'section'
+              : dbSdk.documentId();
       if (prefix) {
         clauses.push(
           dbSdk.where(searchField, '>=', prefix),
@@ -198,20 +200,24 @@ export function createCatalogService(getContext = getFirebase) {
       return { ...result.data(), id };
     },
     async archive(collection, id, options = {}) {
-      if (!['restaurants', 'dishes', 'categories', 'chefs', 'promos'].includes(collection))
+      if (
+        !['restaurants', 'dishes', 'categories', 'chefs', 'articles', 'promos'].includes(collection)
+      )
         throw adminCatalogError('validation');
       const current = await this.get(collection, id);
       if (!current) throw adminCatalogError('not-found');
       const key =
         collection === 'dishes'
           ? 'available'
-          : ['restaurants', 'promos'].includes(collection)
-            ? 'active'
-            : 'archived';
+          : collection === 'articles'
+            ? 'status'
+            : ['restaurants', 'promos'].includes(collection)
+              ? 'active'
+              : 'archived';
       return this.save(
         collection,
         id,
-        { ...current, [key]: key === 'archived' },
+        { ...current, [key]: collection === 'articles' ? 'draft' : key === 'archived' },
         {
           expectedUpdatedAt: current.updatedAt || null,
           ...options,

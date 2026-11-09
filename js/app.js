@@ -5,6 +5,7 @@ import { initCursor } from './cursor.js';
 import { initTransitions } from './router-transitions.js';
 
 initUI();
+import('./music.js').then(({ initBackgroundMusic }) => initBackgroundMusic());
 const titles = {
   home: 'homeTitle',
   design: 'designTitle',
@@ -22,6 +23,9 @@ const titles = {
   reserve: 'reservationTitle',
   'gold-club': 'membershipTitle',
   'gift-cards': 'giftTitle',
+  journal: 'journalTitle',
+  article: 'journalTitle',
+  chef: 'chefEyebrow',
 };
 document.title = `${CONFIG.brandName} — ${t(titles[document.body.dataset.page] || 'homeTitle')}`;
 initCursor();
@@ -89,6 +93,10 @@ if (!seen && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
 
 if (document.body.dataset.page === 'design')
   import('./design.js').then(({ initDesign }) => initDesign());
+if (['journal', 'article', 'chef'].includes(document.body.dataset.page))
+  import('./editorial-page.js').then(({ initEditorialPage }) => initEditorialPage());
+if (document.body.dataset.page === 'home')
+  import('./editorial-page.js').then(({ initHomeJournal }) => initHomeJournal());
 if (['login', 'register', 'reset'].includes(document.body.dataset.page))
   import('./auth-page.js').then(({ initAuthPage }) => initAuthPage());
 if (['home', 'restaurants', 'restaurant'].includes(document.body.dataset.page))

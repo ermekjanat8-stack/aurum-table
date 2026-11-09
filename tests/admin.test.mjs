@@ -18,6 +18,7 @@ import { createDatabase } from '../js/db.js';
 import { createOrderService } from '../js/orders.js';
 import { createAccountService } from '../js/account.js';
 import { createAdminService } from '../js/admin/service.js';
+import { createCatalogService } from '../js/admin/catalog.js';
 import { dayKey } from '../js/admin/order-model.js';
 import { localDay } from '../js/order-model.js';
 import { seedEmulator } from '../scripts/seed-emulator.mjs';
@@ -144,6 +145,45 @@ test('Роли защищают чужие рестораны, customer-проф
   assert.ok(rows.items.every((item) => item.restaurantId === 'aurum-noir'));
   await assert.rejects(operatorService.list({ collection: 'users' }), { code: 'admin/forbidden' });
   await assertFails(getDocs(query(collection(admin.db, 'orders'), where('status', '==', 'new'))));
+});
+
+test('Журнал принимает публикации только через аудит администратора и скрывает черновики от посетителей', async () => {
+  const editorial = createCatalogService(async () => admin);
+  const draft = await editorial.save(
+    'articles',
+    'test-season-note',
+    {
+      title: 'Заметка о сезоне',
+      excerpt: 'Короткий редакционный анонс.',
+      body: '<p>Текст статьи длиннее минимального ограничения редактора.</p>',
+      cover: '/assets/img/aurum-noir.svg',
+      tags: ['сезон'],
+      author: 'Редакция',
+      readingMinutes: 3,
+      publishedAt: new Date('2026-10-01T10:00:00Z'),
+      status: 'draft',
+    },
+    { expectedExists: false },
+  );
+  assert.equal(
+    (await getDoc(doc(admin.db, 'articles', 'test-season-note'))).data().status,
+    'draft',
+  );
+  await assertFails(getDoc(doc(customer.db, 'articles', 'test-season-note')));
+  await assert.rejects(
+    createCatalogService(async () => manager).save('articles', 'blocked-note', draft),
+    { code: 'admin/forbidden' },
+  );
+  await editorial.save(
+    'articles',
+    'test-season-note',
+    { ...draft, status: 'published' },
+    { expectedExists: true, expectedUpdatedAt: draft.updatedAt },
+  );
+  assert.equal(
+    (await getDoc(doc(customer.db, 'articles', 'test-season-note'))).data().status,
+    'published',
+  );
 });
 test('Служебные изменения требуют связанный журнал; заказ, балансы и роли нельзя подменить прямым SDK', async () => {
   await assertFails(updateDoc(doc(customer.db, 'orders', singleId), { status: 'preparing' }));

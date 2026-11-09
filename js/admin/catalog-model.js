@@ -10,8 +10,16 @@ export const CATALOG_COLLECTIONS = [
   'promos',
   'settings',
   'reviews',
+  'articles',
 ];
-export const PUBLIC_COLLECTIONS = ['restaurants', 'dishes', 'categories', 'chefs', 'reviews'];
+export const PUBLIC_COLLECTIONS = [
+  'restaurants',
+  'dishes',
+  'categories',
+  'chefs',
+  'reviews',
+  'articles',
+];
 export const adminCatalogError = (code) =>
   Object.assign(new Error(code), { code: `admin/${code}` });
 const fail = () => {
@@ -104,6 +112,17 @@ export const EDITOR_FIELDS = Object.freeze({
     field('signatureDishIds', 'lines'),
     field('archived', 'checkbox'),
   ],
+  articles: [
+    field('title', 'text', { required: true, max: 140 }),
+    field('cover', 'image'),
+    field('excerpt', 'textarea', { required: true, max: 280 }),
+    field('body', 'textarea', { required: true, max: 12000 }),
+    field('tags', 'lines'),
+    field('author', 'text', { required: true, max: 100 }),
+    field('readingMinutes', 'number', { min: 1, max: 30 }),
+    field('publishedAt', 'datetime-local', { required: true }),
+    field('status', 'select', { options: options(['draft', 'published'], 'articleStatus') }),
+  ],
   promos: [
     field('active', 'checkbox'),
     field('percent', 'number', { required: true, min: 1, max: 50 }),
@@ -113,6 +132,9 @@ export const EDITOR_FIELDS = Object.freeze({
     field('expiresAt', 'datetime-local', { required: true }),
   ],
   settings: [
+    field('manualSeason', 'select', {
+      options: options(['auto', 'winter', 'spring', 'summer', 'autumn'], 'seasonMode'),
+    }),
     ...['south', 'north', 'west', 'east'].map((key) =>
       field(`zone.${key}`, 'number', {
         min: key === 'south' || key === 'north' ? -90 : -180,
@@ -316,6 +338,19 @@ export function newRecord(collection, restaurantId = '') {
         signatureDishIds: [],
         archived: false,
       };
+    case 'articles':
+      return {
+        title: '',
+        slug: '',
+        cover: '/assets/img/aurum-noir.svg',
+        excerpt: '',
+        body: '',
+        tags: [],
+        author: '',
+        readingMinutes: 4,
+        publishedAt: new Date(),
+        status: 'draft',
+      };
     case 'promos':
       return {
         active: true,
@@ -496,6 +531,19 @@ export function normalizeCatalogRecord(collection, id, input) {
     result.signatureDishIds = list(result.signatureDishIds, 12, 80);
     for (const item of result.signatureDishIds) validateId(item, 'dishes');
   }
+  if (collection === 'articles') {
+    result.title = text(result.title, 2, 140);
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) fail();
+    result.slug = id;
+    result.cover = validateImageUrl(result.cover);
+    result.excerpt = text(result.excerpt, 1, 280);
+    result.body = text(result.body, 20, 12000);
+    result.tags = list(result.tags, 8, 40);
+    result.author = text(result.author, 2, 100);
+    result.readingMinutes = number(result.readingMinutes, 1, 30);
+    result.publishedAt = date(result.publishedAt);
+    if (!['draft', 'published'].includes(result.status)) fail();
+  }
   if (collection === 'promos') {
     result.startsAt = date(result.startsAt);
     result.expiresAt = date(result.expiresAt);
@@ -540,6 +588,10 @@ export function normalizeCatalogRecord(collection, id, input) {
     )
       fail();
     result.paymentMethods = known(result.paymentMethods, ['cash', 'terminal']);
+    result.manualSeason = known(
+      [result.manualSeason],
+      ['auto', 'winter', 'spring', 'summer', 'autumn'],
+    )[0];
     if (!result.paymentMethods.length) fail();
   }
   return result;

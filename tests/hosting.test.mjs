@@ -86,6 +86,9 @@ test('Локальные ссылки HTML, CSS и ES-модулей не вед
     '/reserve.html',
     '/gold-club.html',
     '/gift-cards.html',
+    '/journal.html',
+    '/article.html',
+    '/chef.html',
   ];
   const checked = new Set();
   while (pending.length) {
@@ -129,6 +132,9 @@ test('Тексты, подписи контролов и alt в HTML имеют 
     '/reserve.html',
     '/gold-club.html',
     '/gift-cards.html',
+    '/journal.html',
+    '/article.html',
+    '/chef.html',
   ]) {
     const source = await (await fetch(`${origin}${path}`)).text();
     for (const [, key] of source.matchAll(/data-i18n(?:-label|-alt)?="([^"]+)"/g)) {

@@ -12,6 +12,7 @@ export const DEFAULT_ORDERING = {
   candlePrice: 1500,
   alcoholEnabled: false,
   paymentMethods: ['cash', 'terminal'],
+  manualSeason: 'auto',
 };
 export function orderError(code) {
   return Object.assign(new Error(code), { code: `order/${code}` });
@@ -33,6 +34,8 @@ export function splitOrderPayload(data, policy) {
   } = data;
   const itemNames = core.items.map((line) => line.name),
     itemNotes = core.items.map((line) => line.note);
+  core.giftCardUsed ??= 0;
+  core.giftCardHash ??= '';
   core.items = core.items.map(({ dishId, optionIndex, quantity, restaurantId, unitPrice }) => ({
     dishId,
     optionIndex,

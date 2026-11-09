@@ -32,6 +32,7 @@ function renderChrome() {
     for (const [label, href] of [
       ['navRestaurants', '/restaurants.html'],
       ['navSeason', '/#season'],
+      ['navJournal', '/journal.html'],
       ['navPhilosophy', '/#philosophy'],
     ])
       nav.append(el('a', { href, class: 'text-link' }, t(label)));

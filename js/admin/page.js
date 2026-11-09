@@ -33,6 +33,7 @@ const SECTION_KEYS = {
   dishes: 'adminDishes',
   categories: 'adminCategories',
   chefs: 'adminChefs',
+  articles: 'adminArticles',
   users: 'adminUsers',
   promos: 'adminPromos',
   couriers: 'adminCouriers',
@@ -1081,7 +1082,7 @@ export function initAdminPage({
       const item = el('article', { class: 'admin-row' }),
         actions = el('div', { class: 'admin-actions' });
       item.append(
-        el('h3', {}, record.name || record.id),
+        el('h3', {}, record.title || record.name || record.id),
         el('p', { class: 'admin-meta' }, record.id),
       );
       if (collection === 'users') {
@@ -1588,7 +1589,7 @@ export function initAdminPage({
     try {
       const record = await catalog.get('settings', 'ordering');
       if (!current(version)) return;
-      const value = { ...(record || newRecord('settings')), id: 'ordering' },
+      const value = { ...newRecord('settings'), ...(record || {}), id: 'ordering' },
         form = editorForm('settings', value, {
           close: () => show('settings'),
           save: async (id, values) => {

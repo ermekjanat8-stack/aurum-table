@@ -28,7 +28,8 @@ export const normalizeSearch = (value) =>
     .toLocaleLowerCase('ru')
     .replaceAll('ё', 'е')
     .trim();
-export function currentSeason(date = new Date()) {
+export function currentSeason(date = new Date(), manualSeason = 'auto') {
+  if (['winter', 'spring', 'summer', 'autumn'].includes(manualSeason)) return manualSeason;
   const month = Number(
     new Intl.DateTimeFormat('en', { month: 'numeric', timeZone: CONFIG.timeZone }).format(date),
   );

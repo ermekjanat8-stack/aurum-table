@@ -47,8 +47,10 @@ export async function seedEmulator({
   let documents = seedDocuments();
   if (catalogExists) {
     const additions = [];
-    for (const item of documents.filter((item) =>
-      ['settings/ordering', 'promos/FIRST10'].includes(item.path),
+    for (const item of documents.filter(
+      (item) =>
+        ['settings/ordering', 'promos/FIRST10'].includes(item.path) ||
+        item.path.startsWith('articles/'),
     )) {
       const current = await fetch(`${root}/${item.path}`, {
         headers,

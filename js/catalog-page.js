@@ -23,6 +23,7 @@ import {
   createDishDialog,
 } from './catalog-view.js';
 import { attachVideoCover } from './catalog-media.js';
+import { getFirebase } from './firebase-config.js';
 
 function selectField(name, label, choices, all = 'catalogAll') {
   const wrap = el('div', { class: 'catalog-field' });
@@ -321,7 +322,7 @@ function renderRestaurants(root, catalog) {
   });
 }
 
-function renderHome(root, catalog) {
+function renderHome(root, catalog, manualSeason = 'auto') {
   const selection = el('section', { class: 'section container', id: 'collection' });
   const heading = el('div', { class: 'section-heading' });
   heading.append(
@@ -358,7 +359,7 @@ function renderHome(root, catalog) {
       .map((dish) => dishCard(dish)),
   );
   signature.append(dishes);
-  const season = currentSeason();
+  const season = currentSeason(new Date(), manualSeason);
   const seasonal = el('section', { class: 'section container season-section', id: 'season' });
   seasonal.append(
     el('p', { class: 'eyebrow' }, t('seasonEyebrow')),
@@ -468,6 +469,13 @@ function renderRestaurant(root, catalog) {
       picture(chef.photo, t('catalogChefImage'), { fallback: '/assets/img/chef-silhouette.svg' }),
       el('blockquote', {}, chef.quotes[0]),
       caption,
+    );
+    caption.append(
+      el(
+        'a',
+        { class: 'text-link', href: `/chef.html?id=${encodeURIComponent(chef.id)}` },
+        t('chefProfileLink'),
+      ),
     );
   }
   about.append(story, chefBlock);
@@ -590,6 +598,16 @@ export async function initCatalogPage(repository = catalogRepository) {
   status.textContent = t('catalogLoading');
   try {
     const catalog = await repository.load();
+    let manualSeason = 'auto';
+    if (document.body.dataset.page === 'home') {
+      try {
+        const { db, dbSdk } = await getFirebase();
+        const policy = await dbSdk.getDocFromServer(dbSdk.doc(db, 'settings', 'ordering'));
+        if (policy.exists()) manualSeason = policy.data().manualSeason || 'auto';
+      } catch {
+        /* При недоступности настройки выбирается сезон календаря Казахстана. */
+      }
+    }
     status.textContent = catalog.offline
       ? t('catalogOffline')
       : catalog.truncated
@@ -602,7 +620,7 @@ export async function initCatalogPage(repository = catalogRepository) {
     }
     if (document.body.dataset.page === 'restaurants') renderRestaurants(root, catalog);
     else if (document.body.dataset.page === 'restaurant') renderRestaurant(root, catalog);
-    else renderHome(root, catalog);
+    else renderHome(root, catalog, manualSeason);
     const anchor = location.hash && document.getElementById(location.hash.slice(1));
     if (anchor && !document.querySelector('dialog[open]')) anchor.scrollIntoView?.();
   } catch {

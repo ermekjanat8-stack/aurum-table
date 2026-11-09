@@ -1,0 +1,108 @@
+.editorial-main {
+  min-height: 65vh;
+  padding-block: clamp(48px, 9vw, 120px);
+}
+.editorial-main > h1 {
+  max-width: 850px;
+  font-size: clamp(3rem, 8vw, 7rem);
+}
+.editorial-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 48px;
+}
+.editorial-card {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding-bottom: 24px;
+}
+.editorial-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.5;
+  object-fit: cover;
+}
+.editorial-card h2,
+.editorial-card p,
+.editorial-card .text-link {
+  margin-inline: 22px;
+}
+.editorial-card h2 {
+  margin-top: 22px;
+  font-size: clamp(1.5rem, 2vw, 2rem);
+}
+.editorial-meta {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.article-cover {
+  width: 100%;
+  max-height: 560px;
+  aspect-ratio: 1.8;
+  object-fit: cover;
+  margin-block: 32px;
+}
+.article-content {
+  max-width: 760px;
+  margin-inline: auto;
+  font-size: 1.12rem;
+  line-height: 1.9;
+}
+.article-content p:first-of-type::first-letter {
+  float: left;
+  color: var(--gold);
+  font:
+    4.4rem/0.8 'Cormorant Garamond',
+    serif;
+  padding: 0.14em 0.12em 0 0;
+}
+.article-content blockquote,
+.chef-quote blockquote {
+  border-left: 1px solid var(--gold);
+  margin: 2rem 0;
+  padding: 0.5rem 1.5rem;
+  color: var(--gold-light);
+  font:
+    1.6rem/1.5 'Cormorant Garamond',
+    serif;
+}
+.article-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--gold);
+}
+.chef-profile {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.7fr) 1.3fr;
+  gap: clamp(28px, 6vw, 80px);
+  align-items: center;
+}
+.chef-profile > img {
+  width: 100%;
+  border: 1px solid var(--line);
+}
+.chef-awards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 0;
+  list-style: none;
+  color: var(--gold-light);
+}
+.chef-awards li {
+  border: 1px solid var(--line);
+  padding: 8px 12px;
+}
+@media (max-width: 760px) {
+  .editorial-grid {
+    grid-template-columns: 1fr;
+  }
+  .chef-profile {
+    grid-template-columns: 1fr;
+  }
+  .chef-profile > img {
+    max-width: 380px;
+  }
+}

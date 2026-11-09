@@ -88,7 +88,7 @@ test('Браузерный seed проверяет admin и отправляет
     },
   };
   const first = await seedDemo({ getContext: async () => context, service, hostname: 'localhost' });
-  assert.equal(first.count, 43);
+  assert.equal(first.count, 46);
   assert.equal(first.skipped, 1);
   const second = await seedDemo({
     getContext: async () => context,
@@ -96,8 +96,8 @@ test('Браузерный seed проверяет admin и отправляет
     hostname: 'localhost',
   });
   assert.equal(second.count, 0);
-  assert.equal(second.skipped, 44);
-  assert.equal(count, 43);
+  assert.equal(second.skipped, 47);
+  assert.equal(count, 46);
   context.dbSdk.getDocFromServer = async () => ({
     exists: () => true,
     data: () => ({ role: 'customer' }),

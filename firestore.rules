@@ -119,13 +119,12 @@ service cloud.firestore {
     function validPromo(data, orderId) {
       let promo = get(/databases/$(database)/documents/promos/$(data.promoCode)).data;
       let redemption = getAfter(/databases/$(database)/documents/promoRedemptions/$(request.auth.uid + '_' + data.promoCode)).data;
-      return promo.active == true && promo.startsAt <= request.time && promo.expiresAt > request.time && promo.limitPerUser == 1
-        && promo.percent is int && promo.percent >= 1 && promo.percent <= 50 && promo.maxDiscount is int && promo.maxDiscount >= 0 && data.subtotal >= promo.minSubtotal
+      return promo.active == true && promo.startsAt <= request.time && promo.expiresAt > request.time && data.subtotal >= promo.minSubtotal
         && data.discount == (int(data.subtotal * promo.percent / 100) < promo.maxDiscount ? int(data.subtotal * promo.percent / 100) : promo.maxDiscount)
         && redemption.orderId == orderId;
     }
     function validGiftCardOrder(data,orderId) {
-      return data.giftCardUsed==0 ? data.giftCardHash=='' : validGiftCardOrderSpend(data,orderId);
+      return data.get('giftCardUsed',0)==0 ? data.get('giftCardHash','')=='' : validGiftCardOrderSpend(data,orderId);
     }
     function validGiftCardOrderSpend(data,orderId) {
       let path=/databases/$(database)/documents/giftCards/$(data.giftCardHash);
@@ -134,7 +133,7 @@ service cloud.firestore {
       let receipt=getAfter(/databases/$(database)/documents/giftCardRedemptions/$(data.giftCardHash+'_'+orderId)).data;
       return data.giftCardHash.matches('^[a-f0-9]{64}$') && data.giftCardUsed is int && data.giftCardUsed>0 && data.giftCardUsed<=data.total+data.giftCardUsed
         && card.active==true && card.expiresAt>request.time && card.balance>=data.giftCardUsed && after.balance==card.balance-data.giftCardUsed && after.lastRedemptionId==orderId && after.updatedAt==request.time
-        && receipt.hash==data.giftCardHash && receipt.userId==request.auth.uid && receipt.orderId==orderId && receipt.amount==data.giftCardUsed && receipt.createdAt==request.time);
+        && receipt.hash==data.giftCardHash && receipt.userId==request.auth.uid && receipt.orderId==orderId && receipt.amount==data.giftCardUsed && receipt.createdAt==request.time;
     }
     function validOrder(data, orderId) {
       let details = getAfter(/databases/$(database)/documents/orders/$(orderId)/details/private).data;
@@ -148,7 +147,7 @@ service cloud.firestore {
         && data.keys().hasOnly(['userId', 'items', 'groups', 'restaurantIds', 'restaurantId', 'subtotal', 'deliveryFee', 'discount', 'promoCode', 'total', 'extras', 'tip', 'etaMinutes', 'bonusUsed', 'giftCardUsed', 'giftCardHash', 'paymentStatus', 'status', 'courierId', 'courierCoords', 'createdAt', 'requestFingerprint'])
         && data.userId == request.auth.uid && data.status == 'new' && data.paymentStatus == 'unpaid' && data.courierId == null && data.courierCoords == null
         && details.createdAt == request.time
-        && data.extras == details.extras && data.tip == details.tip && data.bonusUsed == 0 && data.giftCardUsed == 0
+        && data.extras == details.extras && data.tip == details.tip && data.bonusUsed == 0
         && data.createdAt == request.time && data.requestFingerprint.matches('^[a-f0-9]{64}$')
         && items is list && size >= 1 && size <= 2
         && orderLine(items[0], data.restaurantIds, details.ageConfirmed, details.alcoholAllowed)
@@ -169,7 +168,7 @@ service cloud.firestore {
       let local=startsAt+duration.value(5,'h');
       let open=restaurant.workingHours.open.split(':');
       let close=restaurant.workingHours.close.split(':');
-      let minute=int(local.hour())*60+local.minute();
+      let minute=int(local.hours())*60+local.minutes();
       return startsAt is timestamp && startsAt>request.time+duration.value(30,'m') && startsAt<=request.time+duration.value(90,'d') && minute%30==0
         && minute>=int(open[0])*60+int(open[1]) && minute+30<=int(close[0])*60+int(close[1]);
     }
@@ -198,8 +197,8 @@ service cloud.firestore {
       return data.diff(resource.data).affectedKeys().hasOnly(['booked','lastReservationId','updatedAt']) && data.updatedAt==request.time && data.restaurantId==resource.data.restaurantId
         && data.startsAt==resource.data.startsAt && data.capacity==resource.data.capacity && data.booked>=0 && data.booked<=data.capacity
         && ((data.booked==resource.data.booked+1 && reservation.slotId==id && reservation.status=='pending' && reservation.userId==request.auth.uid && !exists(/databases/$(database)/documents/reservations/$(data.lastReservationId)))
-          || (data.booked==resource.data.booked-1 && oldReservation.status=='pending' && reservation.status=='cancelled' && reservation.slotId==id
-            && (oldReservation.userId==request.auth.uid || staffRecord(oldReservation))));
+          || (data.booked==resource.data.booked-1 && oldReservation.status in ['pending','confirmed'] && reservation.status=='cancelled' && reservation.slotId==id
+          && (oldReservation.userId==request.auth.uid || staffRecord(oldReservation))));
     }
     function validReservationUpdate(id,data) {
       let old=resource.data;
@@ -251,13 +250,14 @@ service cloud.firestore {
     function validOrderDetails(data, orderId) {
       let policy = get(/databases/$(database)/documents/settings/ordering).data;
       let order = getAfter(/databases/$(database)/documents/orders/$(orderId)).data;
-      return signedIn() && profile().blocked == false && data.userId == request.auth.uid && order.userId == request.auth.uid && order.createdAt == request.time
+      let user = profile();
+      return signedIn() && user.blocked == false && data.userId == request.auth.uid && order.userId == request.auth.uid && order.createdAt == request.time
         && data.keys().hasOnly(['userId', 'name', 'phone', 'address', 'deliveryMode', 'deliveryAt', 'occasion', 'greetingCard', 'candle', 'ageConfirmed', 'bonusRequested', 'paymentMethod', 'extras', 'tip', 'alcoholAllowed', 'createdAt', 'itemNames', 'itemNotes'])
         && data.createdAt == request.time && validName(data.name) && validPhone(data.phone) && validAddress(data.address, policy.zone) && validDelivery(data, policy)
         && data.occasion in ['none', 'birthday', 'anniversary', 'business', 'proposal'] && shortText(data.greetingCard, 0, 300)
         && data.candle is bool && data.ageConfirmed is bool && data.extras == (data.candle ? policy.candlePrice : 0)
         && data.tip is int && data.tip >= 0 && data.tip <= 50000 && data.alcoholAllowed == policy.alcoholEnabled
-        && data.bonusRequested is int && data.bonusRequested >= 0 && data.bonusRequested <= profile().bonusPoints && data.paymentMethod in policy.paymentMethods
+        && data.bonusRequested is int && data.bonusRequested >= 0 && data.bonusRequested <= user.bonusPoints && data.paymentMethod in policy.paymentMethods
         && data.itemNames is list && data.itemNotes is list && data.itemNames.size() == order.items.size() && data.itemNotes.size() == order.items.size()
         && validLineDetails(order.items[0].dishId, data.itemNames[0], data.itemNotes[0])
         && (order.items.size() < 2 || validLineDetails(order.items[1].dishId, data.itemNames[1], data.itemNotes[1]));
@@ -368,26 +368,31 @@ service cloud.firestore {
     function validAuditEvent(id,data) {
       let parts=data.target.split('/');
       let after=getAfter(/databases/$(database)/documents/$(parts[0])/$(parts[1])).data;
-      return activeUser() && hasRole(['admin','operator','manager','courier']) && id==data.operationId && id.matches('^[a-f0-9-]{36}$') && data.actorId==request.auth.uid && data.createdAt==request.time && parts.size()==2
-        && ((data.action=='order.message' && hasRole(['admin','operator']) && parts[0]=='orders'
-          && data.keys().hasOnly(['actorId','action','target','operationId','createdAt','messageId'])
-          && getAfter(/databases/$(database)/documents/orders/$(parts[1])/messages/$(data.messageId)).data.lastOperationId==id && getAfter(/databases/$(database)/documents/orders/$(parts[1])/messages/$(data.messageId)).data.createdAt==request.time)
-        || (after.lastOperationId==id && after.updatedAt==request.time
-          && ((parts[0]=='orders' && data.action=='order.transition' && data.keys().hasOnly(['actorId','action','target','operationId','createdAt','fromStatus','toStatus','day']))
-          || (parts[0]=='orders' && data.action in ['order.payment','order.assign','order.coordinates'] && data.keys().hasOnly(['actorId','action','target','operationId','createdAt']))
-          || (parts[0]=='users' && data.action=='user.block' && data.keys().hasOnly(['actorId','action','target','operationId','createdAt']))
-          || (parts[0]=='staffDirectory' && data.action=='courier.save' && data.keys().hasOnly(['actorId','action','target','operationId','createdAt']))
-           || (parts[0] in ['restaurants','dishes','categories','chefs','promos','reviews','settings'] && data.action in ['catalog.save','catalog.archive'] && data.keys().hasOnly(['actorId','action','target','operationId','createdAt']))
-           || (parts[0]=='reservations' && data.action=='reservation.status' && data.keys().hasOnly(['actorId','action','target','operationId','createdAt','status']) && after.status==data.status)
-           || (parts[0]=='membershipRequests' && data.action in ['membership.approve','membership.decline'] && data.keys().hasOnly(['actorId','action','target','operationId','createdAt','status']) && after.status==(data.action=='membership.approve' ? 'approved' : 'declined'))
-           || (parts[0]=='giftCards' && data.action=='gift-card.issue' && data.keys().hasOnly(['actorId','action','target','operationId','createdAt']))))));
+      let messageEvent=data.action=='order.message' && hasRole(['admin','operator']) && parts[0]=='orders'
+        && data.keys().hasOnly(['actorId','action','target','operationId','createdAt','messageId'])
+        && getAfter(/databases/$(database)/documents/orders/$(parts[1])/messages/$(data.messageId)).data.lastOperationId==id
+        && getAfter(/databases/$(database)/documents/orders/$(parts[1])/messages/$(data.messageId)).data.createdAt==request.time;
+      let catalogEvent=parts[0] in ['restaurants','dishes','categories','chefs','articles','promos','reviews','settings']
+        && data.action in ['catalog.save','catalog.archive']
+        && data.keys().hasOnly(['actorId','action','target','operationId','createdAt']);
+      let otherEvent=(parts[0]=='orders' && data.action=='order.transition' && data.keys().hasOnly(['actorId','action','target','operationId','createdAt','fromStatus','toStatus','day']))
+        || (parts[0]=='orders' && data.action in ['order.payment','order.assign','order.coordinates'] && data.keys().hasOnly(['actorId','action','target','operationId','createdAt']))
+        || (parts[0]=='users' && data.action=='user.block' && data.keys().hasOnly(['actorId','action','target','operationId','createdAt']))
+        || (parts[0]=='staffDirectory' && data.action=='courier.save' && data.keys().hasOnly(['actorId','action','target','operationId','createdAt']))
+        || catalogEvent
+        || (parts[0]=='reservations' && data.action=='reservation.status' && data.keys().hasOnly(['actorId','action','target','operationId','createdAt','status']) && after.status==data.status)
+        || (parts[0]=='membershipRequests' && data.action in ['membership.approve','membership.decline'] && data.keys().hasOnly(['actorId','action','target','operationId','createdAt','status']) && after.status==(data.action=='membership.approve' ? 'approved' : 'declined'))
+        || (parts[0]=='giftCards' && data.action=='gift-card.issue' && data.keys().hasOnly(['actorId','action','target','operationId','createdAt']));
+      return activeUser() && hasRole(['admin','operator','manager','courier']) && id==data.operationId
+        && id.matches('^[a-f0-9-]{36}$') && data.actorId==request.auth.uid && data.createdAt==request.time
+        && parts.size()==2 && (messageEvent || (after.lastOperationId==id && after.updatedAt==request.time && otherEvent));
     }
     function validVersionWrite(data) {
       let audit=getAfter(/databases/$(database)/documents/auditLog/$(data.lastOperationId)).data;
       let parts=audit.target.split('/');
       let after=getAfter(/databases/$(database)/documents/$(parts[0])/$(parts[1])).data;
       return data.keys().hasOnly(['version','updatedAt','lastOperationId']) && data.version==data.lastOperationId && data.updatedAt==request.time && after.lastOperationId==data.lastOperationId && after.updatedAt==request.time
-        && ((parts[0] in ['restaurants','dishes','categories','chefs','reviews'] && catalogActor(parts[0],after) && validAuditLink(data.lastOperationId,audit.target,audit.action) && audit.action in ['catalog.save','catalog.archive'])
+        && ((parts[0] in ['restaurants','dishes','categories','chefs','reviews','articles'] && catalogActor(parts[0],after) && validAuditLink(data.lastOperationId,audit.target,audit.action) && audit.action in ['catalog.save','catalog.archive'])
         || (parts[0]=='orders' && audit.action=='order.transition' && audit.fromStatus=='new' && audit.toStatus=='preparing' && staffRecord(after) && validAuditLink(data.lastOperationId,audit.target,'order.transition')));
     }
 // Insert helpers inside /databases/{database}/documents. Core owns matching allow statements.
@@ -404,7 +409,7 @@ function catalogNutrition(value) { return value is map && value.keys().hasOnly([
 function catalogStamp(collectionName,id,data) {
   return data.updatedAt==request.time && data.lastOperationId is string && data.lastOperationId.matches('^[a-f0-9-]{36}$')
     && (validAuditLink(data.lastOperationId,collectionName+'/'+id,'catalog.save') || validAuditLink(data.lastOperationId,collectionName+'/'+id,'catalog.archive'))
-    && (!(collectionName in ['restaurants','dishes','categories','chefs','reviews']) || (getAfter(/databases/$(database)/documents/settings/catalogVersion).data.version==data.lastOperationId && getAfter(/databases/$(database)/documents/settings/catalogVersion).data.updatedAt==request.time));
+    && (!(collectionName in ['restaurants','dishes','categories','chefs','reviews','articles']) || (getAfter(/databases/$(database)/documents/settings/catalogVersion).data.version==data.lastOperationId && getAfter(/databases/$(database)/documents/settings/catalogVersion).data.updatedAt==request.time));
 }
 function catalogManager(collectionName,data) { return hasRole(['manager']) && collectionName in ['dishes','categories'] && data.restaurantId==profile().restaurantId; }
 function catalogActor(collectionName,data) { return hasRole(['admin']) || catalogManager(collectionName,data); }
@@ -435,12 +440,13 @@ function catalogDish(data) {
 }
 function catalogCategory(data) { return data.keys().hasOnly(['restaurantId','section','order','archived','updatedAt','lastOperationId']) && catalogParent(data) && data.section in ['appetizers','mains','desserts','tasting'] && catalogInteger(data.order,0,10000) && data.archived is bool; }
 function catalogChef(data) { return data.keys().hasOnly(['restaurantId','name','bio','quotes','photo','photoPublicId','awards','gallery','signatureDishIds','archived','updatedAt','lastOperationId']) && catalogParent(data) && shortText(data.name,2,100) && catalogText(data.bio,4000) && catalogStrings(data.quotes,10,500) && catalogImage(data.photo) && catalogText(data.get('photoPublicId',''),200) && catalogStrings(data.awards,20,200) && catalogStrings(data.gallery,12,600) && catalogStrings(data.signatureDishIds,12,80) && data.archived is bool; }
+function catalogArticle(data,id) { return data.keys().hasOnly(['title','slug','cover','excerpt','body','tags','author','readingMinutes','publishedAt','status','updatedAt','lastOperationId']) && shortText(data.title,2,140) && data.slug==id && id.matches('^[a-z0-9]+(-[a-z0-9]+)*$') && catalogImage(data.cover) && catalogText(data.excerpt,280) && data.body is string && data.body.size()>=20 && data.body.size()<=12000 && catalogStrings(data.tags,8,40) && shortText(data.author,2,100) && catalogInteger(data.readingMinutes,1,30) && data.publishedAt is timestamp && data.status in ['draft','published']; }
 function catalogPromo(data,id) { return id.matches('^[A-Z0-9]{3,20}$') && data.keys().hasOnly(['active','percent','maxDiscount','minSubtotal','limitPerUser','startsAt','expiresAt','updatedAt','lastOperationId']) && data.active is bool && catalogInteger(data.percent,1,50) && catalogInteger(data.maxDiscount,0,1000000) && catalogInteger(data.minSubtotal,0,1000000) && data.limitPerUser==1 && data.startsAt is timestamp && data.expiresAt is timestamp && data.startsAt<data.expiresAt; }
 function catalogOrdering(data) {
-  return data.keys().hasOnly(['zone','center','utcOffsetMinutes','openMinute','closeMinute','preorderDays','slotMinutes','candlePrice','alcoholEnabled','paymentMethods','updatedAt','lastOperationId'])
+  return data.keys().hasOnly(['zone','center','utcOffsetMinutes','openMinute','closeMinute','preorderDays','slotMinutes','candlePrice','alcoholEnabled','paymentMethods','manualSeason','updatedAt','lastOperationId'])
     && data.zone is map && data.zone.keys().hasOnly(['south','north','west','east']) && data.zone.south is number && data.zone.north is number && data.zone.west is number && data.zone.east is number && data.zone.south>=-90 && data.zone.north<=90 && data.zone.west>=-180 && data.zone.east<=180 && data.zone.south<data.zone.north && data.zone.west<data.zone.east
     && data.center is map && data.center.keys().hasOnly(['lat','lng']) && data.center.lat is number && data.center.lng is number && data.center.lat>=data.zone.south && data.center.lat<=data.zone.north && data.center.lng>=data.zone.west && data.center.lng<=data.zone.east
-    && data.utcOffsetMinutes==300 && data.preorderDays==14 && data.slotMinutes==60 && catalogInteger(data.openMinute,0,1380) && catalogInteger(data.closeMinute,60,1440) && data.openMinute%60==0 && data.closeMinute%60==0 && data.openMinute<data.closeMinute && catalogInteger(data.candlePrice,0,50000) && data.alcoholEnabled is bool && data.paymentMethods is list && data.paymentMethods.size()>=1 && data.paymentMethods.size()<=2 && data.paymentMethods.hasOnly(['cash','terminal']);
+    && data.utcOffsetMinutes==300 && data.preorderDays==14 && data.slotMinutes==60 && catalogInteger(data.openMinute,0,1380) && catalogInteger(data.closeMinute,60,1440) && data.openMinute%60==0 && data.closeMinute%60==0 && data.openMinute<data.closeMinute && catalogInteger(data.candlePrice,0,50000) && data.alcoholEnabled is bool && data.paymentMethods is list && data.paymentMethods.size()>=1 && data.paymentMethods.size()<=2 && data.paymentMethods.hasOnly(['cash','terminal']) && data.get('manualSeason','auto') in ['auto','winter','spring','summer','autumn'];
 }
 
     match /carts/{uid} {
@@ -509,7 +515,9 @@ function catalogOrdering(data) {
     match /articles/{id} {
       allow get: if resource.data.status == 'published' || hasRole(['admin']);
       allow list: if bounded() && (resource.data.status == 'published' || hasRole(['admin']));
-      allow write: if false;
+      allow create: if hasRole(['admin']) && catalogArticle(request.resource.data,id) && catalogStamp('articles',id,request.resource.data);
+      allow update: if hasRole(['admin']) && catalogArticle(request.resource.data,id) && catalogStamp('articles',id,request.resource.data);
+      allow delete: if false;
     }
     match /reviews/{id} {
       allow get: if resource.data.approved == true || ownRecord(resource.data) || hasRole(['admin']);
@@ -553,7 +561,7 @@ function catalogOrdering(data) {
       }
     }
     match /reservations/{id} {
-      allow get: if ownRecord(resource.data) || staffRecord(resource.data);
+      allow get: if (activeUser() && !exists(/databases/$(database)/documents/reservations/$(id))) || ownRecord(resource.data) || staffRecord(resource.data);
       allow list: if bounded() && (ownRecord(resource.data) || staffRecord(resource.data));
       allow create: if validReservationCreate(id,request.resource.data);
       allow update: if validReservationUpdate(id,request.resource.data);
@@ -576,7 +584,7 @@ function catalogOrdering(data) {
       allow write: if false;
     }
     match /memberships/{id} {
-      allow get: if ownRecord(resource.data) || hasRole(['admin']);
+      allow get: if own(id) || hasRole(['admin']);
       allow list: if bounded() && (ownRecord(resource.data) || hasRole(['admin']));
       allow create,update: if hasRole(['admin']) && request.resource.data.keys().hasOnly(['userId','tier','status','startedAt','renewsAt','managerId','lastOperationId','updatedAt'])
         && request.resource.data.userId==id && request.resource.data.tier in ['silver','gold','black'] && request.resource.data.status=='active'
