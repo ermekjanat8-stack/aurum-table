@@ -53,8 +53,7 @@ const testing = [
   'admin-test',
   'premium-test',
 ].includes(mode);
-// Dev stays attached to the emulator process; only test modes use emulators:exec.
-const command = testing ? 'emulators:exec' : 'emulators:start';
+const command = testing || mode === 'all' ? 'emulators:exec' : 'emulators:start';
 const services = [
   'all',
   'test',
@@ -105,6 +104,8 @@ if (testing)
               ? 'node --test --test-concurrency=1 tests/*.test.mjs'
               : 'node --test tests/hosting.test.mjs',
   );
+if (mode === 'all') args.push('node scripts/seed-emulator.mjs --serve');
+
 const child = spawn(process.execPath, args, {
   cwd: projectRoot,
   env: environment,
@@ -117,40 +118,3 @@ child.on('error', (error) => {
 child.on('exit', (code, signal) => {
   process.exitCode = code ?? (signal ? 1 : 0);
 });
-
-if (mode === 'all') {
-  const waitForFirestore = async () => {
-    const endpoint = `http://${CONFIG.emulators.host}:${CONFIG.emulators.firestorePort}`;
-    for (let attempt = 0; attempt < 60; attempt += 1) {
-      try {
-        await fetch(endpoint);
-        return true;
-      } catch {
-        await new Promise((resolve) => setTimeout(resolve, 500));
-      }
-    }
-    return false;
-  };
-  child.once('spawn', async () => {
-    if (!(await waitForFirestore())) {
-      console.error('Firestore emulator did not become ready; demo seed was not started.');
-      child.kill();
-      return;
-    }
-    const seed = spawn(process.execPath, ['scripts/seed-emulator.mjs', '--serve'], {
-      cwd: projectRoot,
-      env: environment,
-      stdio: 'inherit',
-    });
-    seed.on('error', (error) => {
-      console.error(`Demo seed failed: ${error.message}`);
-      child.kill();
-    });
-    seed.on('exit', (code) => {
-      if (code !== 0) {
-        console.error(`Demo seed exited with code ${code}`);
-        child.kill();
-      }
-    });
-  });
-}
