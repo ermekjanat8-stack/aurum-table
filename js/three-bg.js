@@ -2,7 +2,9 @@ const THREE_URL = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.mo
 
 export async function initAtmosphere() {
   const host = document.querySelector('[data-atmosphere]');
-  if (!host) return;
+  // WebGL — декоративный эффект только главной страницы; остальные экраны
+  // сохраняют лёгкий CSS-фон и не создают постоянный GPU-рендер.
+  if (!host || document.body.dataset.page !== 'home') return;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let dispose = () => {};
   let generation = 0;
@@ -172,6 +174,7 @@ function createScene(THREE, host) {
 
   let frame = 0,
     last = 0,
+    lastRender = 0,
     sampleTime = 0,
     sampleFrames = 0,
     quality = 0,
@@ -194,6 +197,11 @@ function createScene(THREE, host) {
       frame = 0;
       return;
     }
+    if (time - lastRender < 1000 / 30) {
+      frame = requestAnimationFrame(draw);
+      return;
+    }
+    lastRender = time;
     const elapsed = last ? Math.min((time - last) / 1000, 0.1) : 0;
     last = time;
     sampleTime += elapsed;
