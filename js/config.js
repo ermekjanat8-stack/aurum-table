@@ -22,7 +22,7 @@ export const CONFIG = Object.freeze({
     maxCartLines: 8,
   }),
   payments: Object.freeze({ provider: 'manual', mockEnabled: false }),
-  cloudinary: Object.freeze({ cloudName: '', unsignedUploadPreset: '' }),
+  cloudinary: Object.freeze({ cloudName: 'qve7jvsa', unsignedUploadPreset: 'aurum-table' }),
   media: Object.freeze({ imageMaxWidth: 1600, imageTargetBytes: 300 * 1024, musicUrl: null }),
   emulators: Object.freeze({
     projectId: 'demo-aurum-table',
