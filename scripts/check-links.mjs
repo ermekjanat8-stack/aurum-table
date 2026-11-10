@@ -10,8 +10,15 @@ const references = new Set([
   ...dishes.map((item) => item.image),
   ...chefs.map((item) => item.photo),
 ]);
+let localCount = 0;
+let cloudinaryCount = 0;
 for (const reference of references) {
   if (!localMediaUrl(reference)) throw new Error(`Unapproved image source: ${reference}`);
+  if (reference.startsWith('https://res.cloudinary.com/')) {
+    cloudinaryCount += 1;
+    continue;
+  }
+  localCount += 1;
   const filename = resolve(root, `.${reference}`);
   if (!filename.startsWith(`${resolve(root, 'assets')}${sep}`))
     throw new Error('Unsafe asset path');
@@ -20,5 +27,5 @@ for (const reference of references) {
     throw new Error(`Invalid SVG: ${reference}`);
 }
 console.log(
-  `Media: ${references.size} local illustrations verified; no external image requests. Runtime image errors fall back to a local illustration.`,
+  `Media: ${localCount} local illustrations verified, ${cloudinaryCount} approved Cloudinary URLs; runtime image errors fall back locally.`,
 );

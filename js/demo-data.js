@@ -1,7 +1,37 @@
 import { demoContent, demoDishText, catalogMessages } from './i18n/catalog-ru.js';
 import { DEFAULT_ORDERING } from './order-model.js';
 
-export const CATALOG_VERSION = 'stage-12-v1';
+export const CATALOG_VERSION = 'stage-12-media-v1';
+const restaurantPhotos = {
+  'aurum-noir':
+    'https://res.cloudinary.com/qve7jvsa/image/upload/v1794284834/jjltvqk99gfldjmqvhfa.jpg',
+  'kintsugi-atelier':
+    'https://res.cloudinary.com/qve7jvsa/image/upload/v1794285094/cwe5z7xbxsojbvrbujfv.jpg',
+  'nomad-garden':
+    'https://res.cloudinary.com/qve7jvsa/image/upload/v1794285310/cte7f4fwids3tx5jvxh0.jpg',
+  'saryarqa-haute':
+    'https://res.cloudinary.com/qve7jvsa/image/upload/v1794285112/ymnx1s0rzsot4qmwdzr9.jpg',
+  'maison-eclat':
+    'https://res.cloudinary.com/qve7jvsa/image/upload/v1794285293/rsr5osfp4n0mldetcq5a.jpg',
+  'il-tramonto':
+    'https://res.cloudinary.com/qve7jvsa/image/upload/v1794285100/tk4cktwtc9ehaadgajjr.jpg',
+  'tengri-table':
+    'https://res.cloudinary.com/qve7jvsa/image/upload/v1794285108/qyztxg4tt3nffjxvhhyh.jpg',
+  'silk-saffron':
+    'https://res.cloudinary.com/qve7jvsa/image/upload/v1794285104/ctoftgasupmb25wxg7kn.jpg',
+};
+const dishPhotos = {
+  'noir-wagyu':
+    'https://res.cloudinary.com/qve7jvsa/image/upload/v1794284770/j7kesbmr0mqzxcsaoz6x.jpg',
+  'kintsugi-otoro':
+    'https://res.cloudinary.com/qve7jvsa/image/upload/v1794285348/y6jl4dr2kgfsx7bhtgvm.jpg',
+  'garden-tomato':
+    'https://res.cloudinary.com/qve7jvsa/image/upload/v1794285369/nkp7wkidvepx4iwfuvvu.jpg',
+  'tramonto-ravioli':
+    'https://res.cloudinary.com/qve7jvsa/image/upload/v1794285351/uzugyajszsiuw2wjff4n.jpg',
+  'lumiere-creme':
+    'https://res.cloudinary.com/qve7jvsa/image/upload/v1794285553/jkotegimonqunrnv9td8.jpg',
+};
 const definitions = [
   ['aurum-noir', 3, 'european', 3, 55, 2500, 18000, 4.9, 128, 2017, 2023],
   ['kintsugi-atelier', 2, 'japanese', 2, 45, 2000, 12000, 4.8, 96, 2019, 2024],
@@ -62,7 +92,7 @@ export const restaurants = definitions.map(
       story: text.story,
       district: text.district,
       chefId: `${id}-chef`,
-      cover: `/assets/img/${id}.svg`,
+      cover: restaurantPhotos[id] || `/assets/img/${id}.svg`,
       videoCover: null,
       gallery: [],
       workingHours: { open: '12:00', close: '22:00' },
@@ -892,7 +922,7 @@ export const dishes = specs.map(
       seasons,
       isSignature,
       isTastingMenu,
-      image: `/assets/img/plate-${(restaurantIndex % 3) + 1}.svg`,
+      image: dishPhotos[id] || `/assets/img/plate-${(restaurantIndex % 3) + 1}.svg`,
       nutrition: {
         kcal: isTastingMenu ? 1100 : 340,
         protein: isTastingMenu ? 52 : 14,

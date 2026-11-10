@@ -36,6 +36,14 @@ export function picture(source, alt, { eager = false, fallback = '/assets/img/pl
     loading: eager ? 'eager' : 'lazy',
     decoding: 'async',
   });
+  const approved = localMediaUrl(source);
+  if (approved?.startsWith('https://res.cloudinary.com/')) {
+    const responsive = (width) =>
+      approved.replace('/image/upload/', `/image/upload/f_auto,q_auto,w_${width}/`);
+    img.src = responsive(960);
+    img.srcset = [480, 960, 1600].map((width) => `${responsive(width)} ${width}w`).join(', ');
+    img.sizes = '(max-width: 700px) 92vw, (max-width: 1200px) 46vw, 640px';
+  }
   img.addEventListener(
     'error',
     () => {
