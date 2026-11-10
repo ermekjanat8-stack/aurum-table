@@ -24,6 +24,32 @@ import {
 } from './catalog-view.js';
 import { attachVideoCover } from './catalog-media.js';
 import { getFirebase } from './firebase-config.js';
+import {
+  restaurants as demoRestaurants,
+  dishes as demoDishes,
+  chefs as demoChefs,
+  categories as demoCategories,
+} from './demo-data.js';
+
+const catalogTimeout = (promise, milliseconds) =>
+  Promise.race([
+    promise,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('Catalog request timed out')), milliseconds),
+    ),
+  ]);
+
+function localDemoCatalog() {
+  return {
+    restaurants: demoRestaurants,
+    dishes: demoDishes,
+    chefs: demoChefs,
+    categories: demoCategories,
+    offline: true,
+    cached: false,
+    truncated: false,
+  };
+}
 
 function selectField(name, label, choices, all = 'catalogAll') {
   const wrap = el('div', { class: 'catalog-field' });
@@ -597,12 +623,21 @@ export async function initCatalogPage(repository = catalogRepository) {
   renderSkeleton(root);
   status.textContent = t('catalogLoading');
   try {
-    const catalog = await repository.load();
+    let catalog;
+    try {
+      catalog = await catalogTimeout(repository.load(), 8000);
+    } catch {
+      // Каталог остаётся доступным, даже если локальный Firestore не ответил.
+      catalog = localDemoCatalog();
+    }
     let manualSeason = 'auto';
     if (document.body.dataset.page === 'home') {
       try {
-        const { db, dbSdk } = await getFirebase();
-        const policy = await dbSdk.getDocFromServer(dbSdk.doc(db, 'settings', 'ordering'));
+        const { db, dbSdk } = await catalogTimeout(getFirebase(), 4000);
+        const policy = await catalogTimeout(
+          dbSdk.getDocFromServer(dbSdk.doc(db, 'settings', 'ordering')),
+          3000,
+        );
         if (policy.exists()) manualSeason = policy.data().manualSeason || 'auto';
       } catch {
         /* При недоступности настройки выбирается сезон календаря Казахстана. */
