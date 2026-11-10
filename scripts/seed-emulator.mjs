@@ -26,23 +26,53 @@ function encode(value) {
   };
 }
 
+async function fetchWithRetry(url, options, attempts = 4) {
+  let lastError;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      return await fetch(url, options);
+    } catch (error) {
+      lastError = error;
+      if (attempt + 1 < attempts)
+        await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+    }
+  }
+  throw lastError;
+}
+
+async function waitForFirestore(host) {
+  const endpoint = `http://${host}`;
+  let lastError;
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    try {
+      await fetch(endpoint, { signal: AbortSignal.timeout(1500) });
+      return;
+    } catch (error) {
+      lastError = error;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+  throw new Error(`Firestore emulator did not become ready at ${endpoint}: ${lastError?.message}`);
+}
+
 export async function seedEmulator({
   projectId = CONFIG.emulators.projectId,
   host = `${CONFIG.emulators.host}:${CONFIG.emulators.firestorePort}`,
   overwrite = false,
 } = {}) {
   assertSeedTarget(projectId, host);
+  await waitForFirestore(host);
   const root = `http://${host}/v1/projects/${projectId}/databases/(default)/documents`;
   // Специальный токен owner принимает только локальный эмулятор; облачные адреса запрещены выше.
   const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer owner' };
   let documents = seedDocuments();
   if (!overwrite) {
     const missing = [];
-    for (let offset = 0; offset < documents.length; offset += 20) {
-      const batch = documents.slice(offset, offset + 20);
+    for (let offset = 0; offset < documents.length; offset += 8) {
+      const batch = documents.slice(offset, offset + 8);
       const results = await Promise.all(
         batch.map(async (item) => {
-          const response = await fetch(`${root}/${item.path}`, {
+          const response = await fetchWithRetry(`${root}/${item.path}`, {
             headers,
             signal: AbortSignal.timeout(10000),
           });
@@ -58,7 +88,7 @@ export async function seedEmulator({
   if (!documents.length) return { skipped: true, count: 0 };
   if (documents.length > CONFIG.catalog.seedDocumentLimit)
     throw new Error('Seed document budget exceeded');
-  const response = await fetch(`${root}:commit`, {
+  const response = await fetchWithRetry(`${root}:commit`, {
     method: 'POST',
     headers,
     signal: AbortSignal.timeout(30000),
