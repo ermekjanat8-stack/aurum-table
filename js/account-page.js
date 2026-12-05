@@ -594,6 +594,9 @@ export function initAccountPage({
     const passwordProvider = current.user.providerData?.some(
       (value) => value.providerId === 'password',
     );
+    const appleProvider = current.user.providerData?.some(
+      (value) => value.providerId === 'apple.com',
+    );
     if (passwordProvider)
       form.append(
         orderField('password', 'accountPassword', {
@@ -612,7 +615,13 @@ export function initAccountPage({
       el(
         'button',
         { type: 'submit', class: 'btn btn-outline' },
-        t(passwordProvider ? 'accountDelete' : 'accountDeleteGoogle'),
+        t(
+          passwordProvider
+            ? 'accountDelete'
+            : appleProvider
+              ? 'accountDeleteApple'
+              : 'accountDeleteGoogle',
+        ),
       ),
       feedback,
     );
@@ -633,7 +642,10 @@ export function initAccountPage({
       });
       feedback.textContent = t('accountDeleting');
       try {
-        await auth.reauthenticate(password, passwordProvider ? 'password' : 'google');
+        await auth.reauthenticate(
+          password,
+          passwordProvider ? 'password' : appleProvider ? 'apple' : 'google',
+        );
         if (form.elements.password) form.elements.password.value = '';
         if (!active(revision)) throw new Error('Session changed');
         await service.closeProfile(uid);

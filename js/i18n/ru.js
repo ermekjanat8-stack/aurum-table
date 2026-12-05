@@ -228,6 +228,7 @@ export default Object.freeze({
   authLoginButton: 'Войти →',
   authRegisterButton: 'Создать профиль →',
   authGoogleButton: 'Продолжить с Google',
+  authAppleButton: 'Продолжить с Apple',
   authForgotPassword: 'Забыли пароль?',
   authCreateProfileLink: 'Создать профиль',
   authHaveProfileLink: 'Уже есть профиль? Войти',
@@ -286,6 +287,7 @@ export default Object.freeze({
   authErrorLoginFields: 'Введите email и пароль.',
   authErrorFields: 'Проверьте выделенные поля.',
   authErrorEmailUsed: 'Этот адрес уже используется. Войдите или восстановите пароль.',
+  authErrorAccountExists: 'Этот email уже связан с другим способом входа. Войдите через него.',
   authErrorPopup: 'Браузер заблокировал окно входа. Разрешите всплывающее окно для этого сайта.',
   authErrorPopupClosed: 'Окно входа закрыто. Можно попробовать ещё раз.',
   authErrorNetwork:
@@ -297,6 +299,11 @@ export default Object.freeze({
   authErrorPermission: 'Операция недоступна. Проверьте права и настройки проекта.',
   authErrorUnexpected: 'Не удалось выполнить действие. Попробуйте ещё раз.',
   languageSelect: 'Язык интерфейса',
+  installApp: 'Установить приложение',
+  installTitle: 'Добавить AURUM TABLE на экран домой',
+  installAppleSteps:
+    'Откройте сайт в Safari, нажмите «Поделиться», выберите «На экран Домой», затем нажмите «Добавить».',
+  installClose: 'Понятно',
   languageKk: 'ҚАЗ',
   languageEn: 'EN',
   cookieTitle: 'Используем только необходимое хранилище',

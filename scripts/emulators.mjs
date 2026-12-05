@@ -84,6 +84,7 @@ if (testing) {
   testConfiguration.emulators.hosting.port = 15000;
   testConfiguration.emulators.hub = { host: '127.0.0.1', port: 14400 };
   testConfiguration.emulators.logging = { host: '127.0.0.1', port: 14500 };
+  testConfiguration.emulators.ui = { enabled: false };
   mkdirSync(resolve(projectRoot, '.firebase'), { recursive: true });
   const filename = resolve(projectRoot, '.firebase/test-config.json');
   writeFileSync(filename, JSON.stringify(testConfiguration));
@@ -104,7 +105,7 @@ if (testing)
               ? 'node --test --test-concurrency=1 tests/*.test.mjs'
               : 'node --test tests/hosting.test.mjs',
   );
-if (mode === 'all') args.push('node scripts/seed-emulator.mjs --serve');
+if (mode === 'all') args.push('--ui', 'node scripts/seed-emulator.mjs --serve');
 
 const child = spawn(process.execPath, args, {
   cwd: projectRoot,

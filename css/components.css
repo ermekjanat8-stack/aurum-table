@@ -77,6 +77,29 @@
   background: rgb(18 18 18 / 85%);
   min-width: 0;
 }
+.pwa-install-action {
+  padding-inline: 0;
+  border: 0;
+  background: transparent;
+  color: var(--gold-light);
+  text-align: left;
+}
+.pwa-install-dialog {
+  width: min(480px, calc(100% - 32px));
+  padding: clamp(22px, 5vw, 36px);
+  border: 1px solid var(--gold);
+  color: var(--text);
+  background: var(--surface);
+}
+.pwa-install-dialog::backdrop {
+  background: rgb(0 0 0 / 78%);
+}
+.pwa-install-dialog h2 {
+  margin-bottom: 16px;
+}
+.pwa-install-dialog p {
+  margin-bottom: 24px;
+}
 .panel > h3 {
   margin-bottom: 24px;
 }

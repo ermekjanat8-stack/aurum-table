@@ -110,7 +110,8 @@ if (['login', 'register', 'reset'].includes(document.body.dataset.page))
   import('./auth-page.js').then(({ initAuthPage }) => initAuthPage());
 if (['home', 'restaurants', 'restaurant'].includes(document.body.dataset.page))
   import('./catalog-page.js').then(({ initCatalogPage }) => initCatalogPage());
-import('./three-bg.js').then(({ initAtmosphere }) => initAtmosphere());
+// WebGL-фон выключен в общем старте: тяжёлый shader compile в WebView
+// задерживал каталог и обработку кликов. Остаётся лёгкий CSS ambient.
 const orderStyles = document.createElement('link');
 orderStyles.rel = 'stylesheet';
 orderStyles.href = '/css/orders.css';

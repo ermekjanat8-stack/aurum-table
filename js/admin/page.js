@@ -343,10 +343,38 @@ export function initAdminPage({
       value.profile.closedAt ||
       !SECTIONS[value.profile.role]
     ) {
-      root.append(
-        el('p', { class: 'notice' }, t('adminDenied')),
-        el('a', { href: '/account.html', class: 'btn btn-outline' }, t('accountOpen')),
+      const access = el('section', { class: 'panel admin-access-card' });
+      access.append(el('h2', {}, t(!value.profile ? 'adminProfileIncomplete' : 'adminDenied')));
+      if (value.profile && !value.profile.blocked && !value.profile.closedAt) {
+        access.append(
+          el('p', { class: 'admin-meta' }, t('adminRole', { role: roleText(value.profile.role) })),
+          el('p', { class: 'notice' }, t('adminFirstRoleHelp')),
+        );
+      } else if (value.profile?.blocked || value.profile?.closedAt) {
+        access.append(el('p', { class: 'notice' }, t('adminDenied')));
+      }
+      const actions = el('div', { class: 'admin-actions' });
+      if (!value.profile) {
+        actions.append(
+          el('a', { href: '/login.html', class: 'btn btn-primary' }, t('authLoginLink')),
+        );
+      } else {
+        actions.append(
+          el('a', { href: '/account.html', class: 'btn btn-outline' }, t('accountOpen')),
+        );
+      }
+      actions.append(
+        button('adminSwitchAccount', async () => {
+          try {
+            await auth.logout();
+            location.assign('/login.html');
+          } catch (error) {
+            access.append(el('p', { class: 'admin-notice', role: 'alert' }, adminErrorText(error)));
+          }
+        }),
       );
+      access.append(actions);
+      root.append(access);
       return;
     }
     const sections = SECTIONS[value.profile.role],

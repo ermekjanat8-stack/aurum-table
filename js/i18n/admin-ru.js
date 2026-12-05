@@ -56,6 +56,10 @@ export default {
   adminMaintenanceDone: 'Отменено просроченных заказов: {count}.',
   adminLogin: 'Войдите как сотрудник',
   adminDenied: 'Этот раздел доступен сотрудникам с назначенной ролью.',
+  adminProfileIncomplete: 'Завершите создание профиля',
+  adminFirstRoleHelp:
+    'Для первого администратора владелец проекта вручную меняет поле role этого аккаунта на admin в Firebase Console → Firestore → users. UID берите в Authentication; остальные поля профиля не меняйте.',
+  adminSwitchAccount: 'Выйти и сменить аккаунт',
   adminRole: 'Ваша роль: {role}',
   adminRoleAdmin: 'Администратор',
   adminRoleManager: 'Менеджер ресторана',

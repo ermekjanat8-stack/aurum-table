@@ -230,6 +230,11 @@ export function initAuthPage(service = authService) {
     .forEach((button) =>
       button.addEventListener('click', () => run(() => service.loginWithGoogle())),
     );
+  document
+    .querySelectorAll('[data-apple-login]')
+    .forEach((button) =>
+      button.addEventListener('click', () => run(() => service.loginWithApple())),
+    );
   const reset = document.getElementById('reset-form');
   reset?.addEventListener('submit', (event) => {
     event.preventDefault();

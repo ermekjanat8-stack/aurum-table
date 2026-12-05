@@ -76,8 +76,8 @@ test('DOMPurify удаляет XSS, опасные ссылки, атрибут�
   }
 });
 
-test('Локальный конфиг всегда demo; неизвестный внешний домен не получает вымышленный production config', () => {
+test('Локальный конфиг всегда demo; внешний домен подключается к указанному Firebase-проекту', () => {
   assert.equal(resolveFirebaseConfig('localhost').options.projectId, 'demo-aurum-table');
   assert.equal(resolveFirebaseConfig('127.0.0.1').emulated, true);
-  assert.throws(() => resolveFirebaseConfig('example.test'), { code: 'app/not-configured' });
+  assert.equal(resolveFirebaseConfig('example.test').options.projectId, 'aurum-c8824');
 });

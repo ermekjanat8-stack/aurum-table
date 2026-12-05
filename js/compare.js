@@ -29,7 +29,8 @@ export function initCompare() {
     for (const button of document.querySelectorAll('[data-compare-id]')) {
       const selected = ids.includes(button.dataset.compareId);
       button.setAttribute('aria-pressed', String(selected));
-      button.textContent = t(selected ? 'compareRemove' : 'compareAdd');
+      const label = t(selected ? 'compareRemove' : 'compareAdd');
+      if (button.textContent !== label) button.textContent = label;
     }
     panel.hidden = ids.length === 0;
     panel.replaceChildren(

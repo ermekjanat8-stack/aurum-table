@@ -38,6 +38,18 @@ function renderChrome() {
       ['navPhilosophy', '/#philosophy'],
     ])
       nav.append(el('a', { href, class: 'text-link' }, t(label)));
+    nav.append(
+      el(
+        'button',
+        {
+          class: 'text-link pwa-install-action',
+          type: 'button',
+          'data-install-app': '',
+          hidden: '',
+        },
+        t('installApp'),
+      ),
+    );
     const actions = el('div', { class: 'header-actions' });
     const language = el('select', {
       class: 'language-selector',

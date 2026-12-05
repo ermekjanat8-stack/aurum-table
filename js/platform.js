@@ -51,6 +51,9 @@ function installMetadata() {
   meta('og:type', page === 'article' ? 'article' : 'website', true);
   meta('og:locale', currentLocale().replace('-', '_'), true);
   meta('theme-color', '#070707');
+  meta('apple-mobile-web-app-capable', 'yes');
+  meta('apple-mobile-web-app-title', CONFIG.brandName);
+  meta('apple-mobile-web-app-status-bar-style', 'black-translucent');
   if (noIndexPages.has(page)) meta('robots', 'noindex,nofollow');
   else meta('robots', 'index,follow');
 
@@ -84,6 +87,71 @@ function installMetadata() {
     description,
   });
   document.head.append(schema);
+}
+
+function isStandalone() {
+  return (
+    window.matchMedia?.('(display-mode: standalone)').matches === true ||
+    navigator.standalone === true
+  );
+}
+
+function isAppleMobile() {
+  return (
+    /iPhone|iPad|iPod/u.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  );
+}
+
+function showAppleInstallHelp() {
+  const dialog = el('dialog', {
+    class: 'pwa-install-dialog',
+    'aria-labelledby': 'pwa-install-title',
+  });
+  const close = el('button', { type: 'button', class: 'btn btn-primary' }, t('installClose'));
+  dialog.append(
+    el('h2', { id: 'pwa-install-title' }, t('installTitle')),
+    el('p', {}, t('installAppleSteps')),
+    close,
+  );
+  document.body.append(dialog);
+  close.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  dialog.showModal();
+  close.focus();
+}
+
+function installAction() {
+  const action = document.querySelector('[data-install-app]');
+  if (!action || isStandalone()) return;
+  if (isAppleMobile()) {
+    action.hidden = false;
+    action.addEventListener('click', showAppleInstallHelp);
+    return;
+  }
+  let promptEvent = null;
+  action.addEventListener('click', async () => {
+    if (!promptEvent) return;
+    const event = promptEvent;
+    promptEvent = null;
+    action.disabled = true;
+    try {
+      await event.prompt();
+      await event.userChoice;
+    } finally {
+      action.disabled = false;
+      action.hidden = true;
+    }
+  });
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    promptEvent = event;
+    action.hidden = false;
+  });
+  window.addEventListener('appinstalled', () => {
+    promptEvent = null;
+    action.hidden = true;
+  });
 }
 
 function cookieNotice() {
@@ -128,6 +196,7 @@ export function initPlatform() {
   }
   installMetadata();
   cookieNotice();
+  installAction();
   if (
     'serviceWorker' in navigator &&
     (location.protocol === 'https:' ||

@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'aurum-shell-v1';
+const CACHE_VERSION = 'aurum-shell-v3';
 const SHELL = [
   '/',
   '/offline.html',

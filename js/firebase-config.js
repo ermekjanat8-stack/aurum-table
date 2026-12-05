@@ -4,8 +4,16 @@ import { getLanguage } from './i18n.js';
 export const FIREBASE_SDK_VERSION = '10.14.1';
 export const CONSENT_VERSION = '2026-11-06';
 
-// Вставьте сюда публичный web config своего Spark-проекта. Секретов здесь нет.
-export const firebaseWebConfig = null;
+// Публичный web config проекта aurum-c8824. Секретов здесь нет.
+export const firebaseWebConfig = Object.freeze({
+  apiKey: 'AIzaSyA3FumiuWfYkFtCrUTA75lXS6z8VHbB7Y4',
+  authDomain: 'aurum-c8824.firebaseapp.com',
+  projectId: 'aurum-c8824',
+  storageBucket: 'aurum-c8824.firebasestorage.app',
+  messagingSenderId: '768508931962',
+  appId: '1:768508931962:web:edac7eddc3a248f66770c3',
+  measurementId: 'G-M5TNY4H1WY',
+});
 
 export function resolveFirebaseConfig(hostname) {
   if (['localhost', '127.0.0.1', '::1', '[::1]'].includes(hostname)) {

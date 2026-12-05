@@ -100,6 +100,15 @@ export function createAuthService({
       await authSdk.signInWithPopup(auth, provider);
       return session();
     },
+    async loginWithApple() {
+      consume('apple');
+      const { auth, authSdk } = await getContext();
+      const provider = new authSdk.OAuthProvider('apple.com');
+      provider.addScope('email');
+      provider.addScope('name');
+      await authSdk.signInWithPopup(auth, provider);
+      return session();
+    },
     async completeProfile(input) {
       const values = requireValidProfile(input, { withPassword: false });
       const { auth, authSdk } = await getContext();
@@ -120,7 +129,16 @@ export function createAuthService({
         throw Object.assign(new Error('Sign in required'), { code: 'auth/user-token-expired' });
       if (provider === 'google')
         await authSdk.reauthenticateWithPopup(user, new authSdk.GoogleAuthProvider());
-      else
+      else if (provider === 'apple') {
+        const apple = new authSdk.OAuthProvider('apple.com');
+        const result = await authSdk.reauthenticateWithPopup(user, apple);
+        const credential = authSdk.OAuthProvider.credentialFromResult(result);
+        if (!credential?.accessToken)
+          throw Object.assign(new Error('Apple authorization token is missing'), {
+            code: 'auth/invalid-credential',
+          });
+        await authSdk.revokeAccessToken(auth, credential.accessToken);
+      } else
         await authSdk.reauthenticateWithCredential(
           user,
           authSdk.EmailAuthProvider.credential(user.email, password),
@@ -211,6 +229,9 @@ export function authErrorKey(error) {
       'auth/weak-password': 'validationPassword',
       'auth/password-does-not-meet-requirements': 'validationPassword',
       'auth/email-already-in-use': 'authErrorEmailUsed',
+      'auth/account-exists-with-different-credential': 'authErrorAccountExists',
+      'auth/app-not-authorized': 'authErrorConfig',
+      'auth/invalid-api-key': 'authErrorConfig',
       'auth/popup-blocked': 'authErrorPopup',
       'auth/popup-closed-by-user': 'authErrorPopupClosed',
       'auth/cancelled-popup-request': 'authErrorPopupClosed',

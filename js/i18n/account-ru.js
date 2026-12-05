@@ -73,6 +73,7 @@ export default {
   accountPassword: 'Текущий пароль',
   accountDelete: 'Удалить мой аккаунт',
   accountDeleteGoogle: 'Подтвердить через Google и удалить',
+  accountDeleteApple: 'Подтвердить через Apple и удалить',
   accountDeleting: 'Очищаем данные и удаляем аккаунт…',
   accountDeleted: 'Аккаунт удалён',
   accountDeleteFailure:
